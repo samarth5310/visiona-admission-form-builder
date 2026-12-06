@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { MessageCircle } from 'lucide-react';
 import StudentSelector from './StudentSelector';

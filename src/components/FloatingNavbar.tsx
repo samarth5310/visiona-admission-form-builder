@@ -1,4 +1,3 @@
-import React from 'react';
 import { motion } from 'framer-motion';
 import NavbarItem, { NavbarItemType } from '@/components/NavbarItem';
 import { useActiveTab } from '@/hooks/useActiveTab';
@@ -18,46 +17,45 @@ const FloatingNavbar = ({ role, items, activeId, isDarkMode, onChange }: Floatin
   );
 
   return (
-    <div className="fixed inset-x-0 bottom-4 sm:bottom-6 z-50 px-3 sm:px-6 pointer-events-none">
+    <div className="fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 px-3 sm:px-6 pointer-events-none">
       <div className="mx-auto max-w-3xl pointer-events-auto">
         <motion.nav
-          initial={{ opacity: 0, y: 18 }}
+          initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, ease: 'easeOut' }}
-          className={`relative mx-auto h-16 w-full rounded-full border px-6 py-2 shadow-xl overflow-hidden ${
+          transition={{ duration: 0.24, ease: [0.2, 0, 0, 1] }}
+          className={`relative mx-auto h-16 w-full rounded-full border border-outline-variant px-4 py-1.5 shadow-sheet overflow-hidden ${
             isDarkMode
-              ? 'bg-[#0b0b0f]/90 border-white/10 backdrop-blur-md'
-              : 'bg-white/90 border-black/10 backdrop-blur-md'
+              ? 'bg-surface-container'
+              : 'bg-surface-container-lowest'
           }`}
         >
-          <div className={`relative h-full overflow-x-auto overflow-y-hidden scrollbar-hide ${role === 'admin' ? '' : ''}`} style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-x' }}>
+          <div
+            className="relative h-full overflow-x-auto overflow-y-hidden scrollbar-hide"
+            style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-x' }}
+          >
             <div
               ref={containerRef}
-              className={`relative h-full flex items-center ${role === 'admin' ? 'w-max min-w-full' : 'w-max min-w-full sm:w-full'}`}
+              className="relative h-full flex items-center w-max min-w-full sm:w-full"
             >
-            {bubbleVisible && (
-              <motion.div
-                className={`absolute top-1/2 -translate-y-1/2 z-0 w-10 h-10 rounded-full border ${
-                  isDarkMode
-                    ? 'bg-[#1a1a1f] border-white/10 shadow-lg shadow-white/10'
-                    : 'bg-[#f3f4f6] border-black/10 shadow-lg shadow-black/10'
-                }`}
-                animate={{ x: bubbleX - 20 }}
-                transition={{ type: 'spring', stiffness: 300, damping: 25 }}
-              />
-            )}
+              {bubbleVisible && (
+                <motion.div
+                  className="absolute top-1/2 -translate-y-1/2 z-0 w-10 h-10 rounded-full bg-primary-container/20 dark:bg-primary/20 border border-primary/30"
+                  animate={{ x: bubbleX - 20 }}
+                  transition={{ duration: 0.28, ease: [0.34, 1.56, 0.64, 1] }}
+                />
+              )}
 
-            {items.map((item) => (
-              <NavbarItem
-                key={item.id}
-                item={item}
-                isActive={item.id === activeId}
-                isDarkMode={isDarkMode}
-                role={role}
-                onClick={onChange}
-                setRef={(el) => setItemRef(item.id, el)}
-              />
-            ))}
+              {items.map((item) => (
+                <NavbarItem
+                  key={item.id}
+                  item={item}
+                  isActive={item.id === activeId}
+                  isDarkMode={isDarkMode}
+                  role={role}
+                  onClick={onChange}
+                  setRef={(el) => setItemRef(item.id, el)}
+                />
+              ))}
             </div>
           </div>
         </motion.nav>

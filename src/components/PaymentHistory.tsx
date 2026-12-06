@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -99,8 +99,8 @@ const PaymentHistory = ({ studentFeesId, onUpdate }: PaymentHistoryProps) => {
       throw feeError || new Error('Failed to read student fee data');
     }
 
-    const { data: verifiedPayments, error: verifiedError } = await (supabase
-      .from('fee_payments') as any)
+    const { data: verifiedPayments, error: verifiedError } = await supabase
+      .from('fee_payments')
       .select('payment_amount')
       .eq('student_fees_id', studentFeesId)
       .eq('verification_status', 'verified');
@@ -141,7 +141,8 @@ const PaymentHistory = ({ studentFeesId, onUpdate }: PaymentHistoryProps) => {
       const { data: authData } = await supabase.auth.getSession();
       const verifierId = authData?.session?.user?.id || null;
 
-      const { error } = await (supabase.from('fee_payments') as any)
+      const { error } = await supabase
+        .from('fee_payments')
         .update({
           verification_status: status,
           verified_at: new Date().toISOString(),
@@ -225,84 +226,74 @@ const PaymentHistory = ({ studentFeesId, onUpdate }: PaymentHistoryProps) => {
   };
 
   const getMethodBadge = (method: string) => {
-    const colors = {
-      cash: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
-      bank_transfer: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
-      upi: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300',
-      card: 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300',
-      cheque: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300',
-      adjustment: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
-      other: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
-    };
-
     return (
-      <Badge className={colors[method as keyof typeof colors] || colors.other}>
-        {method.replace('_', ' ').toUpperCase()}
+      <Badge variant="outline" className="text-[10px] uppercase tracking-wider">
+        {method.replace('_', ' ')}
       </Badge>
     );
   };
 
   const getVerificationBadge = (status: Payment['verification_status']) => {
     if (status === 'verified') {
-      return <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">Verified</Badge>;
+      return <Badge variant="success">Verified</Badge>;
     }
     if (status === 'rejected') {
-      return <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">Rejected</Badge>;
+      return <Badge variant="destructive">Rejected</Badge>;
     }
-    return <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">Pending Verification</Badge>;
+    return <Badge variant="warning">Pending Verification</Badge>;
   };
 
   if (loading) {
     return (
-      <Card className="bg-white dark:bg-[#0B1121] border-0 shadow-lg">
+      <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-gray-900 dark:text-white">
-            <History className="h-5 w-5" />
+          <CardTitle className="flex items-center gap-2">
+            <History className="h-5 w-5 text-primary" />
             Payment History
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-center text-gray-500 dark:text-gray-400 py-8">Loading payment history...</p>
+          <p className="text-center text-on-surface-variant py-8 text-sm">Loading payment history…</p>
         </CardContent>
       </Card>
     );
   }
 
   return (
-    <Card className="bg-white dark:bg-[#0B1121] border-0 shadow-lg">
+    <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-gray-900 dark:text-white">
-          <History className="h-5 w-5" />
+        <CardTitle className="flex items-center gap-2">
+          <History className="h-5 w-5 text-primary" />
           Recent Payments
         </CardTitle>
       </CardHeader>
       <CardContent>
         {payments.length === 0 ? (
           <div className="text-center py-8">
-            <Receipt className="h-12 w-12 text-gray-400 dark:text-gray-500 mx-auto mb-4" />
-            <p className="text-gray-500 dark:text-gray-400 mb-2">No payments recorded yet</p>
-            <p className="text-sm text-gray-400 dark:text-gray-500">Payment history will appear here once payments are added</p>
+            <Receipt className="h-10 w-10 text-on-surface-variant opacity-50 mx-auto mb-3" />
+            <p className="text-sm font-bold text-on-surface-variant mb-1">No payments recorded yet</p>
+            <p className="text-xs text-on-surface-variant">Payment history will appear here once payments are added</p>
           </div>
         ) : (
           <div className="space-y-3">
             {payments.map((payment) => (
               <div
                 key={payment.id}
-                className="p-4 rounded-lg bg-gray-50 dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
+                className="p-4 rounded-[10px] border border-outline-variant bg-surface-container-low"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2 sm:gap-4">
-                    <div className="text-sm text-gray-600 dark:text-gray-400">{formatDate(payment.payment_date)}</div>
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <div className="font-numeric text-xs font-bold text-on-surface-variant">{formatDate(payment.payment_date)}</div>
                     {getMethodBadge(payment.payment_method)}
                     {getVerificationBadge(payment.verification_status)}
                   </div>
-                  <div className="font-bold text-lg text-emerald-600 dark:text-emerald-400">
+                  <div className="font-numeric font-bold text-lg text-success">
                     {formatCurrency(payment.payment_amount)}
                   </div>
                 </div>
 
                 {(payment.submitted_utr || payment.transaction_id) && (
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
+                  <p className="font-numeric text-xs text-on-surface-variant mt-2">
                     UTR: {payment.submitted_utr || payment.transaction_id}
                   </p>
                 )}
@@ -313,7 +304,7 @@ const PaymentHistory = ({ studentFeesId, onUpdate }: PaymentHistoryProps) => {
                       <Button
                         variant="outline"
                         size="sm"
-                        className="text-emerald-600 border-emerald-200 hover:bg-emerald-50 dark:border-emerald-800 dark:hover:bg-emerald-900/20"
+                        className="text-success border-success/40 hover:bg-success-container/30"
                         onClick={() => handleVerifyPayment(payment.id, 'verified')}
                       >
                         Mark Paid
@@ -321,7 +312,7 @@ const PaymentHistory = ({ studentFeesId, onUpdate }: PaymentHistoryProps) => {
                       <Button
                         variant="outline"
                         size="sm"
-                        className="text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-800 dark:hover:bg-rose-900/20"
+                        className="text-destructive border-destructive/40 hover:bg-destructive-container/30"
                         onClick={() => handleVerifyPayment(payment.id, 'rejected')}
                       >
                         Reject
@@ -331,11 +322,16 @@ const PaymentHistory = ({ studentFeesId, onUpdate }: PaymentHistoryProps) => {
 
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
-                      <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20">
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        aria-label="Delete payment"
+                        className="h-8 w-8 text-destructive hover:bg-destructive-container hover:text-destructive-on-container"
+                      >
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </AlertDialogTrigger>
-                    <AlertDialogContent className="w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] sm:max-w-lg rounded-2xl">
+                    <AlertDialogContent className="w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] sm:max-w-lg rounded-[16px]">
                       <AlertDialogHeader>
                         <AlertDialogTitle>Delete Payment</AlertDialogTitle>
                         <AlertDialogDescription>
@@ -347,7 +343,7 @@ const PaymentHistory = ({ studentFeesId, onUpdate }: PaymentHistoryProps) => {
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction
                           onClick={() => handleDeletePayment(payment.id)}
-                          className="bg-red-600 hover:bg-red-700"
+                          className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                         >
                           Delete
                         </AlertDialogAction>

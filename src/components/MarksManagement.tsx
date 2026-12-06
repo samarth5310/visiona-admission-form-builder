@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,10 +9,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { GraduationCap, Plus, Search, MessageCircle, Edit, Trash2, Users, User } from 'lucide-react';
+import { GraduationCap, Plus, Search, MessageCircle, Edit, Trash2, Users, User, Download } from 'lucide-react';
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import WhatsAppMessaging from './WhatsAppMessaging';
+import BrandLoader from './BrandLoader';
+import { downloadCsv } from '@/utils/csvExport';
 import type { StudentMark } from '@/types/marks';
 
 interface Student {
@@ -24,7 +27,6 @@ interface Student {
 const MarksManagement = () => {
   const [marks, setMarks] = useState<StudentMark[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
-  const [loading, setLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingMark, setEditingMark] = useState<StudentMark | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -55,15 +57,11 @@ const MarksManagement = () => {
 
   const [bulkMarks, setBulkMarks] = useState<{ [key: string]: string }>({});
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-
+  const { data: marksPayload, isLoading: loading, refetch: refetchMarks } = useQuery({
+    queryKey: ['admin-marks-data'],
+    queryFn: async () => {
       const [marksResponse, studentsResponse] = await Promise.all([
         supabase.from('student_marks').select('*').order('created_at', { ascending: false }),
         supabase.from('applications').select('id, full_name, class, contact_number').order('full_name')
@@ -72,17 +70,30 @@ const MarksManagement = () => {
       if (marksResponse.error) throw marksResponse.error;
       if (studentsResponse.error) throw studentsResponse.error;
 
-      setMarks(marksResponse.data || []);
-      setStudents(studentsResponse.data || []);
-    } catch (error) {
-      console.error('Error fetching data:', error);
+      return {
+        marks: marksResponse.data || [],
+        students: studentsResponse.data || [],
+      };
+    },
+  });
+
+  useEffect(() => {
+    if (marksPayload) {
+      setMarks(marksPayload.marks);
+      setStudents(marksPayload.students);
+    }
+  }, [marksPayload]);
+
+  const fetchData = async () => {
+    try {
+      await queryClient.invalidateQueries({ queryKey: ['admin-marks-data'] });
+      await refetchMarks();
+    } catch {
       toast({
         title: "Error",
         description: "Failed to fetch data",
         variant: "destructive",
       });
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -292,10 +303,7 @@ const MarksManagement = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading marks data...</p>
-        </div>
+        <BrandLoader size="md" label="Loading marks data…" />
       </div>
     );
   }
@@ -304,20 +312,50 @@ const MarksManagement = () => {
     <div className="w-full max-w-7xl mx-auto p-4 sm:p-6 space-y-4 sm:space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white mb-1 sm:mb-2">Marks Management</h1>
-          <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400">Manage student test scores and performance</p>
+          <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface mb-1">Marks Management</h1>
+          <p className="text-sm sm:text-base text-on-surface-variant">Manage student test scores and performance</p>
         </div>
-        <Button
-          onClick={() => {
-            resetForm();
-            resetBulkForm();
-            setShowAddForm(true);
-          }}
-          className="w-full sm:w-auto flex items-center gap-2"
-        >
-          <Plus className="h-4 w-4" />
-          Add Marks
-        </Button>
+        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+          <Button
+            variant="outline"
+            onClick={() =>
+              downloadCsv(
+                `visiona-marks-${new Date().toISOString().slice(0, 10)}`,
+                ['Student', 'Class', 'Test Name', 'Subject', 'Marks Obtained', 'Total Marks', 'Percentage', 'Test Date'],
+                filteredMarks.map((mark) => {
+                  const student = students.find((s) => s.id === mark.student_id);
+                  const pct = ((mark.marks_obtained / mark.total_marks) * 100).toFixed(1);
+                  return [
+                    student?.full_name || 'Unknown',
+                    student?.class || '',
+                    mark.test_name,
+                    mark.subject,
+                    mark.marks_obtained,
+                    mark.total_marks,
+                    `${pct}%`,
+                    mark.test_date,
+                  ];
+                })
+              )
+            }
+            disabled={filteredMarks.length === 0}
+            className="w-full sm:w-auto flex items-center gap-2"
+          >
+            <Download className="h-4 w-4" />
+            Export CSV
+          </Button>
+          <Button
+            onClick={() => {
+              resetForm();
+              resetBulkForm();
+              setShowAddForm(true);
+            }}
+            className="w-full sm:w-auto flex items-center gap-2"
+          >
+            <Plus className="h-4 w-4" />
+            Add Marks
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -328,9 +366,9 @@ const MarksManagement = () => {
         <CardContent className="p-3 sm:p-6 space-y-3 sm:space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div className="space-y-1 sm:space-y-2">
-              <Label className="text-xs sm:text-sm dark:text-gray-300">Search</Label>
+              <Label className="text-xs sm:text-sm">Search</Label>
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-on-surface-variant" />
                 <Input
                   placeholder="Search students or tests..."
                   value={searchTerm}
@@ -341,7 +379,7 @@ const MarksManagement = () => {
             </div>
 
             <div className="space-y-1 sm:space-y-2">
-              <Label className="text-xs sm:text-sm dark:text-gray-300">Subject</Label>
+              <Label className="text-xs sm:text-sm">Subject</Label>
               <Select value={filterSubject} onValueChange={setFilterSubject}>
                 <SelectTrigger className="text-sm">
                   <SelectValue placeholder="All Subjects" />
@@ -356,7 +394,7 @@ const MarksManagement = () => {
             </div>
 
             <div className="space-y-1 sm:space-y-2">
-              <Label className="text-xs sm:text-sm dark:text-gray-300">Class</Label>
+              <Label className="text-xs sm:text-sm">Class</Label>
               <Select value={filterClass} onValueChange={setFilterClass}>
                 <SelectTrigger className="text-sm">
                   <SelectValue placeholder="All Classes" />
@@ -403,8 +441,8 @@ const MarksManagement = () => {
                 <Card key={mark.id} className="p-4">
                   <div className="flex justify-between items-start mb-3">
                     <div className="flex-1 min-w-0">
-                      <h4 className="font-medium text-sm truncate dark:text-white">{student?.full_name}</h4>
-                      <p className="text-xs text-gray-600 dark:text-gray-400">{student?.class}</p>
+                      <h4 className="font-semibold text-sm truncate text-on-surface">{student?.full_name}</h4>
+                      <p className="text-xs text-on-surface-variant">{student?.class}</p>
                     </div>
                     <Badge variant="outline" className="text-xs ml-2">
                       {mark.subject}
@@ -413,16 +451,16 @@ const MarksManagement = () => {
 
                   <div className="space-y-2 mb-3">
                     <div className="flex justify-between text-sm">
-                      <span className="text-gray-600 dark:text-gray-400">Test:</span>
-                      <span className="font-medium dark:text-gray-200">{mark.test_name}</span>
+                      <span className="text-on-surface-variant">Test:</span>
+                      <span className="font-medium text-on-surface">{mark.test_name}</span>
                     </div>
                     <div className="flex justify-between text-sm">
-                      <span className="text-gray-600 dark:text-gray-400">Score:</span>
-                      <span className="font-medium dark:text-gray-200">{mark.marks_obtained}/{mark.total_marks} ({percentage}%)</span>
+                      <span className="text-on-surface-variant">Score:</span>
+                      <span className="font-medium font-numeric text-on-surface">{mark.marks_obtained}/{mark.total_marks} ({percentage}%)</span>
                     </div>
                     <div className="flex justify-between text-sm">
-                      <span className="text-gray-600 dark:text-gray-400">Date:</span>
-                      <span className="dark:text-gray-200">{new Date(mark.test_date).toLocaleDateString()}</span>
+                      <span className="text-on-surface-variant">Date:</span>
+                      <span className="font-numeric text-on-surface">{new Date(mark.test_date).toLocaleDateString()}</span>
                     </div>
                   </div>
 
@@ -465,8 +503,8 @@ const MarksManagement = () => {
                   const percentage = ((mark.marks_obtained / mark.total_marks) * 100).toFixed(1);
 
                   return (
-                    <TableRow key={mark.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50">
-                      <TableCell className="font-medium text-xs sm:text-sm dark:text-gray-200">
+                    <TableRow key={mark.id} className="hover:bg-surface-container-low transition-colors">
+                      <TableCell className="font-medium text-xs sm:text-sm text-on-surface">
                         {student?.full_name || 'Unknown Student'}
                       </TableCell>
                       <TableCell className="text-xs sm:text-sm">
@@ -474,26 +512,26 @@ const MarksManagement = () => {
                           {student?.class}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-xs sm:text-sm dark:text-gray-300">{mark.test_name}</TableCell>
+                      <TableCell className="text-xs sm:text-sm text-on-surface-variant">{mark.test_name}</TableCell>
                       <TableCell className="text-xs sm:text-sm">
                         <Badge variant="secondary" className="text-xs">
                           {mark.subject}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-xs sm:text-sm font-medium dark:text-gray-200">
+                      <TableCell className="text-xs sm:text-sm font-medium font-numeric text-on-surface">
                         {mark.marks_obtained}/{mark.total_marks}
                       </TableCell>
                       <TableCell className="text-xs sm:text-sm">
                         <Badge
-                          className={`text-xs ${parseFloat(percentage) >= 80 ? 'bg-green-500' :
-                            parseFloat(percentage) >= 60 ? 'bg-blue-500' :
-                              parseFloat(percentage) >= 40 ? 'bg-yellow-500' : 'bg-red-500'
+                          className={`text-xs font-numeric ${parseFloat(percentage) >= 80 ? 'bg-emerald-600' :
+                            parseFloat(percentage) >= 60 ? 'bg-primary' :
+                              parseFloat(percentage) >= 40 ? 'bg-amber-600' : 'bg-destructive'
                             } text-white`}
                         >
                           {percentage}%
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-xs sm:text-sm dark:text-gray-300">
+                      <TableCell className="text-xs sm:text-sm font-numeric text-on-surface-variant">
                         {new Date(mark.test_date).toLocaleDateString()}
                       </TableCell>
                       <TableCell>
@@ -517,9 +555,9 @@ const MarksManagement = () => {
 
             {filteredMarks.length === 0 && (
               <div className="text-center py-8 sm:py-12">
-                <GraduationCap className="h-12 w-12 text-gray-300 mx-auto mb-4" />
-                <p className="text-gray-500 text-sm sm:text-base">No marks found</p>
-                <p className="text-xs sm:text-sm text-gray-400">Add some marks or adjust your filters</p>
+                <GraduationCap className="h-12 w-12 text-on-surface-variant/40 mx-auto mb-4" />
+                <p className="text-on-surface-variant text-sm sm:text-base">No marks found</p>
+                <p className="text-xs sm:text-sm text-on-surface-variant/75">Add some marks or adjust your filters</p>
               </div>
             )}
           </div>
@@ -528,23 +566,23 @@ const MarksManagement = () => {
 
       {/* Add/Edit Form Dialog */}
       <Dialog open={showAddForm} onOpenChange={setShowAddForm}>
-        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] sm:max-w-2xl max-h-[88svh] overflow-y-auto rounded-2xl p-4 sm:p-6 dark:bg-gray-900 dark:border-gray-800">
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] sm:max-w-2xl max-h-[88svh] overflow-y-auto rounded-[16px] p-4 sm:p-6">
           <DialogHeader>
-            <DialogTitle className="text-lg sm:text-xl dark:text-white">
+            <DialogTitle className="text-lg sm:text-xl">
               {editingMark ? 'Edit Mark' : 'Add Marks'}
             </DialogTitle>
-            <DialogDescription className="sr-only dark:text-gray-400">
+            <DialogDescription className="sr-only">
               Form to add or edit student marks
             </DialogDescription>
           </DialogHeader>
 
           <Tabs value={selectedEntryType} onValueChange={(v) => setSelectedEntryType(v as 'individual' | 'bulk')} className="w-full">
-            <TabsList className="grid w-full grid-cols-2 mb-4 dark:bg-gray-800">
-              <TabsTrigger value="individual" className="flex items-center gap-2 text-xs sm:text-sm dark:data-[state=active]:bg-gray-700 dark:data-[state=active]:text-white">
+            <TabsList className="grid w-full grid-cols-2 mb-4">
+              <TabsTrigger value="individual" className="flex items-center gap-2 text-xs sm:text-sm">
                 <User className="h-4 w-4" />
                 Individual
               </TabsTrigger>
-              <TabsTrigger value="bulk" className="flex items-center gap-2 text-xs sm:text-sm dark:data-[state=active]:bg-gray-700 dark:data-[state=active]:text-white" disabled={!!editingMark}>
+              <TabsTrigger value="bulk" className="flex items-center gap-2 text-xs sm:text-sm" disabled={!!editingMark}>
                 <Users className="h-4 w-4" />
                 Bulk Entry
               </TabsTrigger>
@@ -554,14 +592,14 @@ const MarksManagement = () => {
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label className="text-sm dark:text-gray-300">Student</Label>
+                    <Label className="text-sm">Student</Label>
                     <Select value={formData.student_id} onValueChange={(value) => setFormData({ ...formData, student_id: value })}>
-                      <SelectTrigger className="text-sm dark:bg-gray-900 dark:border-gray-700 dark:text-gray-100">
+                      <SelectTrigger className="text-sm">
                         <SelectValue placeholder="Select student" />
                       </SelectTrigger>
-                      <SelectContent className="dark:bg-gray-900 dark:border-gray-700">
+                      <SelectContent>
                         {students.map(student => (
-                          <SelectItem key={student.id} value={student.id} className="text-sm dark:text-gray-100 dark:focus:bg-gray-800">
+                          <SelectItem key={student.id} value={student.id} className="text-sm">
                             {student.full_name} ({student.class})
                           </SelectItem>
                         ))}
@@ -570,40 +608,40 @@ const MarksManagement = () => {
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-sm dark:text-gray-300">Test Name</Label>
+                    <Label className="text-sm">Test Name</Label>
                     <Input
                       value={formData.test_name}
                       onChange={(e) => setFormData({ ...formData, test_name: e.target.value })}
                       placeholder="Unit Test 1, Mid-term, etc."
                       required
-                      className="text-sm dark:bg-gray-900 dark:border-gray-700 dark:text-gray-100"
+                      className="text-sm"
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-sm dark:text-gray-300">Subject</Label>
+                    <Label className="text-sm">Subject</Label>
                     <Input
                       value={formData.subject}
                       onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
                       placeholder="Mathematics, Science, etc."
                       required
-                      className="text-sm dark:bg-gray-900 dark:border-gray-700 dark:text-gray-100"
+                      className="text-sm"
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-sm dark:text-gray-300">Test Date</Label>
+                    <Label className="text-sm">Test Date</Label>
                     <Input
                       type="date"
                       value={formData.test_date}
                       onChange={(e) => setFormData({ ...formData, test_date: e.target.value })}
                       required
-                      className="text-sm dark:bg-gray-900 dark:border-gray-700 dark:text-gray-100 [color-scheme:dark]"
+                      className="text-sm"
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-sm dark:text-gray-300">Marks Obtained</Label>
+                    <Label className="text-sm">Marks Obtained</Label>
                     <Input
                       type="number"
                       value={formData.marks_obtained}
@@ -611,12 +649,12 @@ const MarksManagement = () => {
                       placeholder="85"
                       required
                       min="0"
-                      className="text-sm dark:bg-gray-900 dark:border-gray-700 dark:text-gray-100"
+                      className="text-sm font-numeric"
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-sm dark:text-gray-300">Total Marks</Label>
+                    <Label className="text-sm">Total Marks</Label>
                     <Input
                       type="number"
                       value={formData.total_marks}
@@ -624,7 +662,7 @@ const MarksManagement = () => {
                       placeholder="100"
                       required
                       min="1"
-                      className="text-sm dark:bg-gray-900 dark:border-gray-700 dark:text-gray-100"
+                      className="text-sm font-numeric"
                     />
                   </div>
                 </div>
@@ -633,7 +671,7 @@ const MarksManagement = () => {
                   <Button type="submit" className="flex-1">
                     {editingMark ? 'Update Mark' : 'Add Mark'}
                   </Button>
-                  <Button type="button" variant="outline" onClick={() => setShowAddForm(false)} className="flex-1 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800">
+                  <Button type="button" variant="outline" onClick={() => setShowAddForm(false)} className="flex-1">
                     Cancel
                   </Button>
                 </div>
@@ -644,29 +682,29 @@ const MarksManagement = () => {
               <form onSubmit={handleBulkSubmit} className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label className="text-sm dark:text-gray-300">Test Name</Label>
+                    <Label className="text-sm">Test Name</Label>
                     <Input
                       value={bulkData.test_name}
                       onChange={(e) => setBulkData({ ...bulkData, test_name: e.target.value })}
                       placeholder="Unit Test 1, Mid-term, etc."
                       required
-                      className="text-sm dark:bg-gray-900 dark:border-gray-700 dark:text-gray-100"
+                      className="text-sm"
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-sm dark:text-gray-300">Subject</Label>
+                    <Label className="text-sm">Subject</Label>
                     <Input
                       value={bulkData.subject}
                       onChange={(e) => setBulkData({ ...bulkData, subject: e.target.value })}
                       placeholder="Mathematics, Science, etc."
                       required
-                      className="text-sm dark:bg-gray-900 dark:border-gray-700 dark:text-gray-100"
+                      className="text-sm"
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-sm dark:text-gray-300">Total Marks</Label>
+                    <Label className="text-sm">Total Marks</Label>
                     <Input
                       type="number"
                       value={bulkData.total_marks}
@@ -674,31 +712,31 @@ const MarksManagement = () => {
                       placeholder="100"
                       required
                       min="1"
-                      className="text-sm dark:bg-gray-900 dark:border-gray-700 dark:text-gray-100"
+                      className="text-sm font-numeric"
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-sm dark:text-gray-300">Test Date</Label>
+                    <Label className="text-sm">Test Date</Label>
                     <Input
                       type="date"
                       value={bulkData.test_date}
                       onChange={(e) => setBulkData({ ...bulkData, test_date: e.target.value })}
                       required
-                      className="text-sm dark:bg-gray-900 dark:border-gray-700 dark:text-gray-100 [color-scheme:dark]"
+                      className="text-sm"
                     />
                   </div>
 
                   <div className="space-y-2 sm:col-span-2">
-                    <Label className="text-sm dark:text-gray-300">Filter by Class (Optional)</Label>
+                    <Label className="text-sm">Filter by Class (Optional)</Label>
                     <Select value={bulkData.class_filter} onValueChange={(value) => setBulkData({ ...bulkData, class_filter: value })}>
-                      <SelectTrigger className="text-sm dark:bg-gray-900 dark:border-gray-700 dark:text-gray-100">
+                      <SelectTrigger className="text-sm">
                         <SelectValue placeholder="All classes" />
                       </SelectTrigger>
-                      <SelectContent className="dark:bg-gray-900 dark:border-gray-700">
-                        <SelectItem value="all" className="dark:text-gray-100 dark:focus:bg-gray-800">All classes</SelectItem>
+                      <SelectContent>
+                        <SelectItem value="all">All classes</SelectItem>
                         {getUniqueValues('class').map(cls => (
-                          <SelectItem key={cls} value={cls} className="dark:text-gray-100 dark:focus:bg-gray-800">{cls}</SelectItem>
+                          <SelectItem key={cls} value={cls}>{cls}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -706,13 +744,13 @@ const MarksManagement = () => {
                 </div>
 
                 <div className="space-y-2">
-                  <Label className="text-sm font-medium dark:text-gray-300">Enter Marks for Students</Label>
-                  <div className="max-h-60 overflow-y-auto border rounded-lg p-2 space-y-2 dark:border-gray-700">
+                  <Label className="text-sm font-medium">Enter Marks for Students</Label>
+                  <div className="max-h-60 overflow-y-auto border border-outline-variant rounded-xl p-2 space-y-2 bg-surface-container-low">
                     {getBulkStudents().map(student => (
-                      <div key={student.id} className="flex flex-col sm:flex-row sm:items-center gap-2 p-2 border rounded dark:border-gray-700">
+                      <div key={student.id} className="flex flex-col sm:flex-row sm:items-center gap-2 p-2 border border-outline-variant rounded-lg bg-surface-container-lowest dark:bg-surface-container">
                         <div className="flex-1 min-w-0">
-                          <p className="font-medium text-sm truncate dark:text-gray-200">{student.full_name}</p>
-                          <p className="text-xs text-gray-600 dark:text-gray-400">{student.class}</p>
+                          <p className="font-medium text-sm truncate text-on-surface">{student.full_name}</p>
+                          <p className="text-xs text-on-surface-variant">{student.class}</p>
                         </div>
                         <div className="w-full sm:w-24">
                           <Input
@@ -722,7 +760,7 @@ const MarksManagement = () => {
                             onChange={(e) => setBulkMarks({ ...bulkMarks, [student.id]: e.target.value })}
                             min="0"
                             max={bulkData.total_marks}
-                            className="text-sm dark:bg-gray-900 dark:border-gray-700 dark:text-gray-100"
+                            className="text-sm font-numeric"
                           />
                         </div>
                       </div>
@@ -734,7 +772,7 @@ const MarksManagement = () => {
                   <Button type="submit" className="flex-1">
                     Add Marks for Selected Students
                   </Button>
-                  <Button type="button" variant="outline" onClick={() => setShowAddForm(false)} className="flex-1 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800">
+                  <Button type="button" variant="outline" onClick={() => setShowAddForm(false)} className="flex-1">
                     Cancel
                   </Button>
                 </div>

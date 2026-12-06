@@ -1,15 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Search, RefreshCw, Users, CreditCard } from 'lucide-react';
+import { Search, RefreshCw, Users, Download, BellRing } from 'lucide-react';
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import FeeDetailsModal from './FeeDetailsModal';
 import FeesDashboard from './FeesDashboard';
 import InstallPWAButton from './InstallPWAButton';
+import BrandLoader from './BrandLoader';
+import FeeRemindersModal from './FeeRemindersModal';
+import { downloadCsv } from '@/utils/csvExport';
 import { Pagination, PaginationContent, PaginationItem, PaginationPrevious, PaginationNext } from "@/components/ui/pagination";
 
 interface StudentWithFees {
@@ -32,18 +36,21 @@ const FeesManagement = () => {
   const [filteredStudents, setFilteredStudents] = useState<StudentWithFees[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [loading, setLoading] = useState(true);
   const [selectedStudent, setSelectedStudent] = useState<StudentWithFees | null>(null);
   const [showModal, setShowModal] = useState(false);
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [currentPage, setCurrentPage] = useState(1);
+  const [showRemindersModal, setShowRemindersModal] = useState(false);
   const ITEMS_PER_PAGE = 6;
 
-  const fetchStudents = async () => {
-    try {
-      setLoading(true);
-
-
+  const {
+    data: fetchedStudents = [],
+    isLoading: loading,
+    refetch: refetchFeesStudents,
+  } = useQuery({
+    queryKey: ['fees-students'],
+    queryFn: async (): Promise<StudentWithFees[]> => {
       const { data, error } = await supabase
         .from('applications')
         .select(`
@@ -65,14 +72,10 @@ const FeesManagement = () => {
         .order('created_at', { ascending: false });
 
       if (error) {
-        console.error('Error fetching students:', error);
         throw error;
       }
 
-
-
-      const studentsWithFees: StudentWithFees[] = data.map(student => {
-        // Fix: Handle both array and single object response from Supabase
+      return (data || []).map((student) => {
         const studentFees = Array.isArray(student.student_fees)
           ? student.student_fees[0]
           : student.student_fees;
@@ -88,8 +91,6 @@ const FeesManagement = () => {
               ? 'partial'
               : 'pending';
 
-
-
         return {
           id: student.id,
           full_name: student.full_name,
@@ -102,28 +103,30 @@ const FeesManagement = () => {
           payment_status: paymentStatus,
           paid_date: studentFees?.paid_date || null,
           fee_id: studentFees?.id,
-          fee_breakdown: studentFees?.fee_breakdown || null
+          fee_breakdown: studentFees?.fee_breakdown || null,
         };
       });
+    },
+  });
 
+  useEffect(() => {
+    setStudents(fetchedStudents);
+    setFilteredStudents(fetchedStudents);
+  }, [fetchedStudents]);
 
-      setStudents(studentsWithFees);
-      setFilteredStudents(studentsWithFees);
-    } catch (error) {
-      console.error('Error in fetchStudents:', error);
+  const fetchStudents = async () => {
+    try {
+      await queryClient.invalidateQueries({ queryKey: ['fees-students'] });
+      await queryClient.invalidateQueries({ queryKey: ['fees-dashboard'] });
+      await refetchFeesStudents();
+    } catch {
       toast({
         title: "Error",
         description: "Failed to fetch student data. Please try again.",
         variant: "destructive",
       });
-    } finally {
-      setLoading(false);
     }
   };
-
-  useEffect(() => {
-    fetchStudents();
-  }, []);
 
   useEffect(() => {
     let filtered = students.filter(student =>
@@ -166,27 +169,19 @@ const FeesManagement = () => {
 
   const getStatusBadge = (status: string) => {
     const statusConfig = {
-      not_set: { label: 'Incomplete', className: 'bg-gray-100 text-gray-500 border-gray-200' },
-      pending: { label: 'Due', className: 'bg-rose-50 text-rose-600 border-rose-100' },
-      partial: { label: 'Partial', className: 'bg-amber-50 text-amber-600 border-amber-100' },
-      paid: { label: 'Cleared', className: 'bg-emerald-50 text-emerald-600 border-emerald-100' }
+      not_set: { label: 'Incomplete', variant: 'outline' as const },
+      pending: { label: 'Due', variant: 'destructive' as const },
+      partial: { label: 'Partial', variant: 'warning' as const },
+      paid: { label: 'Cleared', variant: 'success' as const }
     };
 
     const config = statusConfig[status as keyof typeof statusConfig] || statusConfig.not_set;
 
     return (
-      <Badge variant="outline" className={`${config.className} font-bold text-[10px] uppercase tracking-widest rounded-lg border px-2 py-0.5`}>
+      <Badge variant={config.variant} className="text-[10px] uppercase tracking-wider">
         {config.label}
       </Badge>
     );
-  };
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric'
-    });
   };
 
   const formatCurrency = (amount: number) => {
@@ -199,12 +194,7 @@ const FeesManagement = () => {
   };
 
   if (loading) {
-    return (
-      <div className="text-center py-8">
-        <RefreshCw className="animate-spin h-8 w-8 mx-auto mb-4 text-gray-600" />
-        <p className="text-gray-600">Loading student data...</p>
-      </div>
-    );
+    return <BrandLoader size="sm" label="Loading student data…" />;
   }
 
   return (
@@ -213,87 +203,124 @@ const FeesManagement = () => {
       <FeesDashboard />
 
       {/* Manage Student Fees Section */}
-      <Card className="border-0 shadow-xl bg-white dark:bg-[#0B1121] overflow-hidden rounded-3xl">
-        <CardHeader className="bg-gray-50/50 dark:bg-white/5 border-b border-gray-100 dark:border-white/5 p-6 sm:p-8">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <Card className="overflow-hidden">
+        <CardHeader className="bg-surface-container-low border-b border-outline-variant p-5 sm:p-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1">
-              <CardTitle className="text-2xl font-black text-gray-900 dark:text-white flex items-center gap-3">
-                <div className="p-2 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 rounded-xl">
-                  <Users className="h-6 w-6" />
+              <CardTitle className="flex items-center gap-3">
+                <div className="p-2 bg-primary-container/15 text-primary rounded-[8px]">
+                  <Users className="h-5 w-5" />
                 </div>
-                Student Directory
+                Student Fee Directory
               </CardTitle>
-              <p className="text-sm text-gray-500 font-medium">Manage financial profiles for {students.length} active learners</p>
+              <p className="text-sm text-on-surface-variant">Manage fee profiles for {students.length} active learners</p>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center gap-3">
-              <div className="relative w-full sm:w-72 group">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 h-4 w-4 group-focus-within:text-emerald-500 transition-colors" />
+            <div className="flex flex-col sm:flex-row items-center gap-2.5">
+              <div className="relative w-full sm:w-64">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant h-4 w-4" />
                 <Input
-                  placeholder="Scan by name..."
+                  placeholder="Search by name…"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-11 h-12 bg-white dark:bg-gray-800/50 border-gray-200 dark:border-gray-700 rounded-2xl focus:ring-emerald-500/20"
+                  className="pl-9 h-10"
                 />
               </div>
 
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-full sm:w-44 h-12 bg-white dark:bg-gray-800/50 border-gray-200 dark:border-gray-700 rounded-2xl">
+                <SelectTrigger className="w-full sm:w-40 h-10 rounded-[8px] border-outline-variant bg-surface-container-lowest dark:bg-surface-container-low">
                   <SelectValue placeholder="Status Filter" />
                 </SelectTrigger>
-                <SelectContent className="rounded-2xl border-gray-200">
-                  <SelectItem value="all">All Status</SelectItem>
-                  <SelectItem value="not_set">Not Set</SelectItem>
-                  <SelectItem value="pending">Pending</SelectItem>
+                <SelectContent>
+                  <SelectItem value="all">All status</SelectItem>
+                  <SelectItem value="not_set">Incomplete</SelectItem>
+                  <SelectItem value="pending">Due</SelectItem>
                   <SelectItem value="partial">Partial</SelectItem>
-                  <SelectItem value="paid">Paid</SelectItem>
+                  <SelectItem value="paid">Cleared</SelectItem>
                 </SelectContent>
               </Select>
+
+              <Button
+                onClick={() => setShowRemindersModal(true)}
+                variant="outline"
+                size="sm"
+                className="h-10 gap-1.5 shrink-0"
+              >
+                <BellRing className="h-4 w-4 text-primary" />
+                <span>Reminders</span>
+                <Badge variant="secondary" className="text-[10px] px-1.5 py-0 font-numeric">
+                  {students.filter((s) => s.pending_amount > 0).length}
+                </Badge>
+              </Button>
+
+              <Button
+                onClick={() =>
+                  downloadCsv(
+                    `visiona-fees-${new Date().toISOString().slice(0, 10)}`,
+                    ['Student Name', 'Class', 'Contact', 'Total Fees', 'Paid Amount', 'Pending Balance', 'Status'],
+                    filteredStudents.map((s) => [
+                      s.full_name,
+                      s.class,
+                      s.contact_number,
+                      s.total_fees,
+                      s.paid_amount,
+                      s.pending_amount,
+                      s.payment_status,
+                    ])
+                  )
+                }
+                variant="outline"
+                size="sm"
+                className="h-10 gap-1.5 shrink-0"
+              >
+                <Download className="h-4 w-4" />
+                <span className="hidden sm:inline">Export CSV</span>
+              </Button>
 
               <Button
                 onClick={fetchStudents}
                 variant="outline"
                 size="icon"
-                className="h-12 w-12 rounded-2xl border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-white/5"
+                aria-label="Refresh student fees"
               >
-                <RefreshCw className={`h-5 w-5 text-gray-500 ${loading ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
               </Button>
             </div>
           </div>
         </CardHeader>
-        <CardContent className="p-4 sm:p-8">
+        <CardContent className="p-4 sm:p-6">
 
           {/* Students List */}
           {filteredStudents.length === 0 ? (
-            <div className="text-center py-6 text-gray-500 text-sm">
+            <div className="text-center py-8 text-on-surface-variant text-sm">
               {students.length === 0 ? 'No students found' : 'No students match your search criteria'}
             </div>
           ) : (
             <>
               {/* Mobile Compact List View */}
-              <div className="block sm:hidden space-y-2">
+              <div className="block sm:hidden space-y-2.5">
                 {paginatedStudents.map((student) => (
                   <div
                     key={student.id}
-                    className="flex items-center gap-3 p-2.5 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700"
+                    className="flex items-center gap-3 p-3 bg-surface-container-low rounded-[10px] border border-outline-variant"
                   >
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1">
-                        <h3 className="font-semibold text-sm text-gray-900 dark:text-white truncate">
+                        <h3 className="font-bold text-sm text-on-surface truncate">
                           {student.full_name}
                         </h3>
                         {getStatusBadge(student.payment_status)}
                       </div>
-                      <div className="flex items-center gap-2 text-[10px] text-gray-500 dark:text-gray-400">
+                      <div className="flex items-center gap-2 text-xs text-on-surface-variant font-numeric">
                         <span>Class {student.class}</span>
                         <span>•</span>
-                        <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                        <span className="text-success font-bold">
                           {student.total_fees > 0 ? formatCurrency(student.paid_amount) : '₹0'} paid
                         </span>
                         {student.pending_amount > 0 && (
                           <>
                             <span>•</span>
-                            <span className="text-red-500 dark:text-red-400 font-medium">
+                            <span className="text-destructive font-bold">
                               {formatCurrency(student.pending_amount)} due
                             </span>
                           </>
@@ -303,7 +330,7 @@ const FeesManagement = () => {
                     <Button
                       size="sm"
                       onClick={() => handleManageFees(student)}
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white h-8 px-3 text-xs flex-shrink-0"
+                      className="h-8 px-3 text-xs flex-shrink-0"
                     >
                       Manage
                     </Button>
@@ -312,56 +339,55 @@ const FeesManagement = () => {
               </div>
 
               {/* Desktop/Tablet Grid View */}
-              <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {paginatedStudents.map((student) => {
                   const progress = student.total_fees > 0 ? (student.paid_amount / student.total_fees) * 100 : 0;
                   return (
-                    <Card key={student.id} className="group hover:shadow-2xl transition-all duration-500 border-0 bg-gray-50/50 dark:bg-white/5 rounded-3xl overflow-hidden ring-1 ring-gray-100 dark:ring-white/5 hover:ring-emerald-500/30">
-                      <div className="p-6">
-                        <div className="flex justify-between items-start mb-6">
-                          <div className="flex items-center gap-3">
-                            <div className="w-12 h-12 rounded-2xl bg-white dark:bg-gray-800 shadow-sm flex items-center justify-center font-black text-emerald-600 text-lg group-hover:scale-110 transition-transform">
-                              {student.full_name.charAt(0)}
-                            </div>
-                            <div>
-                              <h3 className="font-bold text-gray-900 dark:text-white line-clamp-1">{student.full_name}</h3>
-                              <p className="text-xs text-gray-500 font-bold uppercase tracking-widest">{student.class}</p>
-                            </div>
+                    <Card key={student.id} className="p-5 hover:border-primary transition-colors duration-100">
+                      <div className="flex justify-between items-start gap-2 mb-5">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-[10px] bg-primary-container/15 text-primary flex items-center justify-center font-bold text-base shrink-0">
+                            {student.full_name.charAt(0)}
                           </div>
-                          {getStatusBadge(student.payment_status)}
-                        </div>
-
-                        <div className="space-y-4 mb-6">
-                          <div className="flex justify-between items-end">
-                            <div className="space-y-1">
-                              <p className="text-[10px] font-black text-gray-400 uppercase tracking-tighter">Total Payable</p>
-                              <p className="text-lg font-black text-gray-900 dark:text-white">
-                                {student.total_fees > 0 ? formatCurrency(student.total_fees) : '₹0'}
-                              </p>
-                            </div>
-                            <div className="text-right space-y-1">
-                              <p className="text-[10px] font-black text-gray-400 uppercase tracking-tighter">Balance Due</p>
-                              <p className="text-lg font-black text-rose-600">
-                                {formatCurrency(student.pending_amount)}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="relative h-2 bg-gray-200 dark:bg-white/10 rounded-full overflow-hidden shadow-inner">
-                            <div
-                              className="h-full bg-gradient-to-r from-emerald-500 to-teal-600 rounded-full transition-all duration-1000 shadow-[0_0_10px_rgba(16,185,129,0.3)]"
-                              style={{ width: `${Math.min(progress, 100)}%` }}
-                            />
+                          <div className="min-w-0">
+                            <h3 className="font-bold text-on-surface truncate">{student.full_name}</h3>
+                            <p className="text-xs text-on-surface-variant font-bold uppercase tracking-wider">{student.class}</p>
                           </div>
                         </div>
-
-                        <Button
-                          className="w-full h-11 bg-white dark:bg-gray-800 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 hover:bg-emerald-600 hover:text-white dark:hover:bg-emerald-600 hover:border-emerald-600 rounded-xl font-bold transition-all shadow-sm"
-                          onClick={() => handleManageFees(student)}
-                        >
-                          Manage Profile
-                        </Button>
+                        {getStatusBadge(student.payment_status)}
                       </div>
+
+                      <div className="space-y-3 mb-5">
+                        <div className="flex justify-between items-end">
+                          <div>
+                            <p className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">Total payable</p>
+                            <p className="font-numeric text-lg font-bold text-on-surface">
+                              {student.total_fees > 0 ? formatCurrency(student.total_fees) : '₹0'}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">Balance due</p>
+                            <p className="font-numeric text-lg font-bold text-destructive">
+                              {formatCurrency(student.pending_amount)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="relative h-2 bg-surface-container-highest rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-primary rounded-full transition-all duration-300"
+                            style={{ width: `${Math.min(progress, 100)}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      <Button
+                        variant="outline"
+                        className="w-full"
+                        onClick={() => handleManageFees(student)}
+                      >
+                        Manage fee profile
+                      </Button>
                     </Card>
                   );
                 })}
@@ -405,6 +431,12 @@ const FeesManagement = () => {
             isOpen={showModal}
             onClose={handleModalClose}
             onUpdate={handleModalUpdate}
+          />
+
+          <FeeRemindersModal
+            students={students}
+            isOpen={showRemindersModal}
+            onClose={() => setShowRemindersModal(false)}
           />
 
           <InstallPWAButton />

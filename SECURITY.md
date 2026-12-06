@@ -1,119 +1,28 @@
-# Security Documentation - Visiona Admin System
+# Security Documentation - Visiona Education Academy
 
 ## Overview
-This document outlines the security measures implemented in the Visiona Admin System authentication module.
+This document summarizes the authentication, authorization, and data protection controls implemented in the Visiona Education Academy application.
 
-## Security Enhancements Implemented
+## Authentication & Authorization
 
-### 1. Password Security
-- **Bcrypt Hashing**: All passwords are hashed using bcrypt with salt generation
-- **No Plain Text Storage**: Passwords are never stored in plain text in the database
-- **Server-Side Verification**: Password comparison occurs server-side using secure functions
+### 1. Admin Authentication
+- **Supabase Auth**: Admins sign in with email and password via `supabase.auth.signInWithPassword`.
+- **Role Verification**: `AuthContext` verifies admin authorization via the `is_admin_user()` database RPC (`SECURITY DEFINER`), backed by `public.authorized_users` and JWT `app_metadata`. Non-admin sessions are signed out automatically.
+- **Route Protection**: Admin routes are wrapped in `ProtectedRoute`, requiring an active session with `role === 'admin'`.
 
-### 2. Database Security
-- **Row Level Security (RLS)**: Enabled on all sensitive tables
-- **Restricted Access**: The `authorized_users` table is not publicly accessible
-- **Secure Functions**: Authentication uses a SECURITY DEFINER function for controlled access
+### 2. Student Portal Access
+- **Minimal-PII Lookup**: `StudentLogin` calls `student_login_lookup(input_mobile)` to retrieve only non-sensitive student profile fields (`id`, `admission_number`, `full_name`, `class`, `father_name`, `contact_number`, `second_contact_number`, `email`), excluding sensitive fields such as Aadhaar numbers and residential addresses.
+- **Route Protection**: `/student-dashboard` is wrapped in `StudentProtectedRoute` to validate the stored student session before rendering.
 
-### 3. Authentication Flow Security
-```sql
--- Secure authentication function (server-side)
-CREATE OR REPLACE FUNCTION public.authenticate_user(
-  input_mobile_number TEXT,
-  input_password TEXT
-)
-RETURNS TABLE(user_id UUID, user_name TEXT, mobile_number TEXT, user_role TEXT)
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-```
+## Database Security (RLS)
 
-### 4. Session Management
-- **Local Storage**: Session data stored in browser localStorage
-- **Session Validation**: Automatic session cleanup on invalid data
-- **No Sensitive Data**: Only user metadata stored in sessions (no passwords/tokens)
+- **Admin-Only Writes**: Mutations across `applications`, `application_documents` (updates/deletes and privileged document types), `exam_content`, `homework`, `institution_settings`, `student_fees`, `student_marks`, `student_quiz_results` (updates/deletes), and `notifications` require `public.is_admin_user()`.
+- **Fee Payment Verification**: Anonymous student payment submissions to `fee_payments` are constrained by RLS to `payment_method = 'upi'`, `verification_status = 'pending_verification'`, and null verifier metadata (`verified_by IS NULL`, `verified_at IS NULL`). Only verified admins can approve/reject payments.
+- **Restricted `authorized_users`**: Direct table access to `public.authorized_users` is denied by RLS (`USING (false)`). Role checks run inside `SECURITY DEFINER` functions with `SET search_path = public`.
 
-## Database Schema Security
+## Operational Recommendations
 
-### authorized_users Table
-```sql
--- RLS Policy: Complete access restriction
-CREATE POLICY "Restrict access to authorized_users"
-  ON authorized_users
-  FOR ALL
-  USING (false)
-  WITH CHECK (false);
-```
-
-### Password Hashing Process
-```sql
--- Automatic password hashing on insert/update
-UPDATE authorized_users 
-SET password = crypt(password, gen_salt('bf'))
-WHERE password NOT LIKE '$%';
-```
-
-## Security Best Practices Followed
-
-1. **Principle of Least Privilege**: Database functions have minimal required permissions
-2. **Defense in Depth**: Multiple layers of security (RLS, hashing, secure functions)
-3. **Input Validation**: All user inputs are validated before processing
-4. **Error Handling**: Generic error messages to prevent information disclosure
-5. **Logging**: Security events are logged for monitoring
-
-## Recommendations for Deployment
-
-### Production Environment
-1. **HTTPS Only**: Ensure all connections use HTTPS in production
-2. **Environment Variables**: Store sensitive configuration in environment variables
-3. **Regular Audits**: Periodically review access logs and user permissions
-4. **Backup Security**: Ensure database backups are encrypted
-
-### Monitoring
-1. **Failed Login Attempts**: Monitor for brute force attacks
-2. **Session Management**: Track unusual session patterns
-3. **Database Access**: Monitor direct database access attempts
-
-## Security Testing
-
-### Authentication Tests
-- ✅ Password hashing verification
-- ✅ RLS policy enforcement
-- ✅ Unauthorized access prevention
-- ✅ Session management validation
-
-### Penetration Testing Recommendations
-1. Test SQL injection resistance
-2. Verify RLS policy effectiveness
-3. Check for session hijacking vulnerabilities
-4. Validate input sanitization
-
-## Incident Response
-
-### In Case of Security Breach
-1. **Immediate Actions**:
-   - Revoke all active sessions
-   - Change all administrative passwords
-   - Review access logs
-   
-2. **Investigation Steps**:
-   - Identify attack vectors
-   - Assess data exposure
-   - Document findings
-
-3. **Recovery Process**:
-   - Patch vulnerabilities
-   - Restore from clean backups if necessary
-   - Implement additional security measures
-
-## Contact Information
-
-For security issues or questions:
-- **Development Team**: Contact through project repository
-- **Emergency**: Immediately revoke database access and contact administrators
-
----
-
-**Last Updated**: December 2024  
-**Version**: 1.0.0  
-**Classification**: Internal Use
+1. Apply all migrations in `supabase/migrations/` (including `20261206000000_fix_rls_documents_and_admin_checks.sql`) to your Supabase project.
+2. Ensure every admin account in `auth.users` has `app_metadata.role = 'admin'` (or a matching `id` with `role = 'admin'` in `public.authorized_users`).
+3. Keep `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` configured in `.env` (never commit service-role keys to frontend code).
+4. Review Storage bucket policies on `application-documents` to ensure uploads and reads align with your privacy requirements.

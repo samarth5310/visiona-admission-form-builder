@@ -3,19 +3,22 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
+import { useTheme } from '@/contexts/ThemeContext';
 import { supabase } from "@/integrations/supabase/client";
-import { Phone, ArrowLeft, GraduationCap } from 'lucide-react';
+import { Phone, ArrowLeft, GraduationCap, Sun, Moon, Calendar } from 'lucide-react';
 import { safeStorage } from '@/utils/safeStorage';
 
 const StudentLogin = () => {
   const [mobileNumber, setMobileNumber] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { isDarkMode, toggleTheme } = useTheme();
 
-  // Check if student is already logged in
   useEffect(() => {
     const studentData = safeStorage.getItem('visiona_student_data');
     if (studentData) {
@@ -42,26 +45,67 @@ const StudentLogin = () => {
       return;
     }
 
+    if (!dateOfBirth.trim()) {
+      setError('Please enter your date of birth');
+      return;
+    }
+
     setIsLoggingIn(true);
 
     try {
-      // Check if student exists with matching primary or secondary mobile number.
-      const { data: studentRows, error: fetchError } = await supabase
-        .from('applications')
-        .select('*')
-        .or(`contact_number.eq.${mobileNumber},second_contact_number.eq.${mobileNumber}`)
-        .order('created_at', { ascending: false })
-        .limit(1);
+      const cleanedMobile = mobileNumber.trim();
+      const cleanedDob = dateOfBirth.trim();
+      let studentData: {
+        id: string;
+        admission_number: string;
+        full_name: string;
+        class: string;
+        father_name: string;
+        contact_number: string;
+        second_contact_number?: string | null;
+        email: string;
+      } | null = null;
 
-      if (fetchError || !studentRows || studentRows.length === 0) {
-        setError('Invalid mobile number. Please check your credentials.');
+      const { data: rpcRows, error: rpcError } = await supabase.rpc('student_login_lookup', {
+        input_mobile: cleanedMobile,
+        input_dob: cleanedDob,
+      });
+
+      if (!rpcError) {
+        studentData = rpcRows && rpcRows.length > 0 ? rpcRows[0] : null;
+      } else {
+        const isMissingRpc =
+          rpcError.code === 'PGRST202' ||
+          rpcError.message?.toLowerCase().includes('could not find the function');
+
+        if (!isMissingRpc) {
+          throw rpcError;
+        }
+
+        const { data: studentRows, error: fetchError } = await supabase
+          .from('applications')
+          .select('id, admission_number, full_name, class, father_name, contact_number, second_contact_number, email')
+          .or(`contact_number.eq.${cleanedMobile},second_contact_number.eq.${cleanedMobile}`)
+          .eq('date_of_birth', cleanedDob)
+          .order('created_at', { ascending: false })
+          .limit(1);
+
+        if (fetchError) {
+          throw fetchError;
+        }
+
+        studentData = studentRows && studentRows.length > 0 ? studentRows[0] : null;
+      }
+
+      if (!studentData) {
+        setError('Invalid mobile number or date of birth. Please check your credentials.');
         return;
       }
 
-      const studentData = studentRows[0];
-
-      // Store student data in localStorage
-      safeStorage.setItem('visiona_student_data', JSON.stringify(studentData));
+      safeStorage.setItem(
+        'visiona_student_data',
+        JSON.stringify({ ...studentData, _sessionTs: Date.now() })
+      );
 
       toast({
         title: "Login Successful",
@@ -78,77 +122,120 @@ const StudentLogin = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#020617] flex items-center justify-center px-4 relative overflow-hidden">
-      {/* Background Glow Effects */}
-      <div className="absolute top-0 right-0 w-96 h-96 bg-green-500/10 rounded-full blur-[100px] translate-x-1/2 -translate-y-1/2"></div>
-      <div className="absolute bottom-0 left-0 w-96 h-96 bg-emerald-500/10 rounded-full blur-[100px] -translate-x-1/2 translate-y-1/2"></div>
-
-      <div className="max-w-md w-full bg-[#0B1121] border border-white/10 rounded-2xl shadow-[0_0_50px_-12px_rgba(16,185,129,0.3)] p-8 relative z-10 backdrop-blur-xl">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <div className="w-20 h-20 mx-auto mb-6 bg-gradient-to-br from-green-500/20 to-emerald-500/20 rounded-2xl flex items-center justify-center border border-white/10 shadow-inner">
-            <GraduationCap className="w-10 h-10 text-green-400 drop-shadow-[0_0_10px_rgba(74,222,128,0.5)]" />
-          </div>
-          <h1 className="text-2xl font-bold text-white mb-2 tracking-tight">Student Portal</h1>
-          <p className="text-gray-400 text-sm">Access your dashboard, results, and more</p>
-        </div>
-
-        {/* Login Form */}
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div className="space-y-2">
-            <Label htmlFor="mobile" className="text-gray-300 text-sm font-medium ml-1">Mobile Number</Label>
-            <div className="relative group">
-              <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500 group-focus-within:text-green-500 transition-colors" />
-              <Input
-                id="mobile"
-                type="tel"
-                placeholder="Enter registered mobile"
-                value={mobileNumber}
-                onChange={(e) => setMobileNumber(e.target.value.replace(/\D/g, ''))}
-                className="pl-10 bg-white/5 border-white/10 text-white placeholder:text-gray-600 h-11 focus:border-green-500/50 focus:ring-green-500/20 transition-all rounded-xl"
-                required
-                maxLength={10}
-              />
-            </div>
-          </div>
-
-          {error && (
-            <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4 flex items-start gap-3">
-              <div className="w-2 h-2 mt-2 rounded-full bg-red-500 shrink-0" />
-              <p className="text-red-400 text-sm">{error}</p>
-            </div>
-          )}
-
-          <Button
-            type="submit"
-            className="w-full bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 text-white py-6 rounded-xl font-semibold shadow-[0_0_20px_-5px_rgba(16,185,129,0.5)] transition-all hover:scale-[1.02] active:scale-[0.98]"
-            disabled={isLoggingIn || !mobileNumber.trim()}
-          >
-            {isLoggingIn ? (
-              <div className="flex items-center gap-2">
-                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                <span>Accessing Portal...</span>
-              </div>
-            ) : (
-              'Login to Dashboard'
-            )}
-          </Button>
-        </form>
-
-        {/* Footer */}
-        <div className="mt-8 pt-6 border-t border-white/5 text-center">
-          <p className="text-xs text-gray-500 mb-4">
-            Having trouble? Contact the administration office.
-          </p>
+    <div className="min-h-screen bg-surface text-on-surface px-4 py-6 sm:p-8 flex flex-col items-center justify-center animate-in">
+      <div className="w-full max-w-md space-y-4">
+        <div className="flex items-center justify-between">
           <Button
             variant="ghost"
+            size="sm"
             onClick={() => navigate('/')}
-            className="text-gray-400 hover:text-white hover:bg-white/5 text-sm gap-2"
+            className="gap-2 text-on-surface-variant hover:text-on-surface"
           >
             <ArrowLeft className="h-4 w-4" />
-            Back to Home
+            Back to home
+          </Button>
+
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={toggleTheme}
+            aria-label={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="h-9 w-9 rounded-full"
+          >
+            {isDarkMode ? <Sun className="h-4 w-4 text-warning" /> : <Moon className="h-4 w-4 text-on-surface-variant" />}
           </Button>
         </div>
+
+        <Card className="p-6 sm:p-8">
+          <CardContent className="p-0 space-y-6">
+            {/* Header */}
+            <div className="text-center space-y-3">
+              <img
+                src="/logo.png"
+                alt="Visiona Logo"
+                className="mx-auto w-16 h-16 object-contain"
+              />
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-primary-container/15 px-3 py-1 text-xs font-bold text-primary">
+                <GraduationCap className="h-3.5 w-3.5" />
+                <span>Student Portal</span>
+              </div>
+              <div>
+                <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface">
+                  Student sign in
+                </h1>
+                <p className="text-sm text-on-surface-variant mt-1">
+                  Enter your registered 10-digit mobile number and date of birth
+                </p>
+              </div>
+            </div>
+
+            {/* Login Form */}
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="mobile" className="text-xs font-bold text-on-surface">
+                  Mobile number
+                </Label>
+                <div className="relative">
+                  <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-on-surface-variant" />
+                  <Input
+                    id="mobile"
+                    type="tel"
+                    placeholder="10-digit registered mobile"
+                    value={mobileNumber}
+                    onChange={(e) => setMobileNumber(e.target.value.replace(/\D/g, ''))}
+                    className="pl-10 h-11 font-numeric"
+                    required
+                    maxLength={10}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="dob" className="text-xs font-bold text-on-surface">
+                  Date of birth
+                </Label>
+                <div className="relative">
+                  <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-on-surface-variant pointer-events-none" />
+                  <Input
+                    id="dob"
+                    type="date"
+                    value={dateOfBirth}
+                    onChange={(e) => setDateOfBirth(e.target.value)}
+                    className="pl-10 h-11 font-numeric"
+                    required
+                    max={new Date().toISOString().split('T')[0]}
+                  />
+                </div>
+              </div>
+
+              {error && (
+                <div className="rounded-[8px] border border-destructive/30 bg-destructive-container px-4 py-3 text-sm text-destructive-on-container">
+                  {error}
+                </div>
+              )}
+
+              <Button
+                type="submit"
+                size="lg"
+                className="w-full h-11"
+                disabled={isLoggingIn || !mobileNumber.trim() || !dateOfBirth.trim()}
+              >
+                {isLoggingIn ? (
+                  <span className="flex items-center gap-2">
+                    <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                    Accessing portal…
+                  </span>
+                ) : (
+                  'Open student dashboard'
+                )}
+              </Button>
+            </form>
+
+            <p className="text-xs text-center text-on-surface-variant pt-4 border-t border-outline-variant">
+              Having trouble logging in? Contact the Visiona academy office.
+            </p>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

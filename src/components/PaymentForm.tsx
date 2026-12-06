@@ -74,8 +74,8 @@ const PaymentForm = ({
       const verifierId = authData?.session?.user?.id || null;
 
       // Insert the payment record
-      const { error: paymentError } = await (supabase
-        .from('fee_payments') as any)
+      const { error: paymentError } = await supabase
+        .from('fee_payments')
         .insert({
           student_fees_id: studentFeesId,
           payment_amount: amount,
@@ -205,37 +205,27 @@ const PaymentForm = ({
 
           {paymentSuccess ? (
             <div className="space-y-6">
-              <div className="text-center p-8 bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-900/20 dark:to-teal-900/20 rounded-3xl border border-emerald-100 dark:border-emerald-800/50 relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full -translate-y-1/2 translate-x-1/2 blur-2xl"></div>
-                <div className="relative z-10">
-                  <div className="bg-emerald-500 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg shadow-emerald-500/30">
-                    <CheckCircle2 className="h-10 w-10 text-white" />
-                  </div>
-                  <h3 className="text-xl font-black text-gray-900 dark:text-white mb-2">
-                    Payment Success!
-                  </h3>
-                  <p className="text-3xl font-black text-emerald-600 dark:text-emerald-400 mb-2">
-                    {formatCurrency(lastPaymentData?.amount || 0)}
-                  </p>
-                  <p className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                    Successfully credited to <span className="text-gray-900 dark:text-white">{studentName}</span>
-                  </p>
+              <div className="text-center p-6 bg-success-container/30 rounded-[12px] border border-success/30">
+                <div className="bg-success w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-3 text-success-foreground">
+                  <CheckCircle2 className="h-8 w-8" />
                 </div>
+                <h3 className="font-headline text-2xl font-bold text-on-surface mb-1">
+                  Payment Recorded
+                </h3>
+                <p className="font-numeric text-3xl font-bold text-success mb-2">
+                  {formatCurrency(lastPaymentData?.amount || 0)}
+                </p>
+                <p className="text-sm text-on-surface-variant">
+                  Successfully credited to <strong className="text-on-surface">{studentName}</strong>
+                </p>
               </div>
 
               <div className="flex gap-3">
-                <Button
-                  variant="outline"
-                  onClick={handleClose}
-                  className="flex-1"
-                >
+                <Button variant="outline" onClick={handleClose} className="flex-1">
                   Close
                 </Button>
                 {phoneNumber && (
-                  <Button
-                    onClick={() => setShowWhatsApp(true)}
-                    className="flex-1 bg-green-600 hover:bg-green-700 text-white flex items-center gap-2"
-                  >
+                  <Button onClick={() => setShowWhatsApp(true)} className="flex-1 gap-2">
                     <MessageCircle className="h-4 w-4" />
                     Send WhatsApp
                   </Button>
@@ -244,9 +234,9 @@ const PaymentForm = ({
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="p-3 bg-blue-50 rounded-lg text-center">
-                <p className="text-sm text-gray-600">Pending Balance</p>
-                <p className="text-lg font-bold text-blue-600">
+              <div className="p-3.5 rounded-[10px] border border-tertiary/25 bg-tertiary-container/15 text-center">
+                <p className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Pending balance</p>
+                <p className="font-numeric text-xl font-bold text-tertiary mt-0.5">
                   {formatCurrency(pendingAmount)}
                 </p>
               </div>

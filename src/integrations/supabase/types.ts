@@ -66,17 +66,18 @@ export type Database = {
           gender: string
           id: string
           landmark: string | null
-          last_exam_marks: string | null
-          last_school_board: string | null
+          last_year_percentage: number
           mother_name: string
           mother_occupation: string
-          payment_date: string
-          payment_status: string
-          pincode: string
+          payment_mode: string
+          pin_code: string
+          place: string
+          residency_type: string | null
+          sats_number: string
+          second_contact_number: string | null
           state: string
-          street: string
-          student_photo: string
-          total_fees: number
+          street_address: string
+          subjects_weak_in: string | null
           transaction_id: string
         }
         Insert: {
@@ -100,17 +101,18 @@ export type Database = {
           gender: string
           id?: string
           landmark?: string | null
-          last_exam_marks?: string | null
-          last_school_board?: string | null
+          last_year_percentage: number
           mother_name: string
           mother_occupation: string
-          payment_date: string
-          payment_status: string
-          pincode: string
+          payment_mode: string
+          pin_code: string
+          place: string
+          residency_type?: string | null
+          sats_number: string
+          second_contact_number?: string | null
           state: string
-          street: string
-          student_photo: string
-          total_fees: number
+          street_address: string
+          subjects_weak_in?: string | null
           transaction_id: string
         }
         Update: {
@@ -134,258 +136,302 @@ export type Database = {
           gender?: string
           id?: string
           landmark?: string | null
-          last_exam_marks?: string | null
-          last_school_board?: string | null
+          last_year_percentage?: number
           mother_name?: string
           mother_occupation?: string
-          payment_date?: string
-          payment_status?: string
-          pincode?: string
+          payment_mode?: string
+          pin_code?: string
+          place?: string
+          residency_type?: string | null
+          sats_number?: string
+          second_contact_number?: string | null
           state?: string
-          street?: string
-          student_photo?: string
-          total_fees?: number
+          street_address?: string
+          subjects_weak_in?: string | null
           transaction_id?: string
         }
         Relationships: []
-      }
-      attendance: {
-        Row: {
-          class: string
-          created_at: string
-          date: string
-          id: string
-          status: string
-          student_id: string
-          student_name: string
-        }
-        Insert: {
-          class: string
-          created_at?: string
-          date: string
-          id?: string
-          status: string
-          student_id: string
-          student_name: string
-        }
-        Update: {
-          class?: string
-          created_at?: string
-          date?: string
-          id?: string
-          status?: string
-          student_id?: string
-          student_name?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "attendance_student_id_fkey"
-            columns: ["student_id"]
-            isOneToOne: false
-            referencedRelation: "applications"
-            referencedColumns: ["id"]
-          },
-        ]
       }
       authorized_users: {
         Row: {
           created_at: string
           email: string
           id: string
+          is_active: boolean | null
+          mobile_number: string | null
+          name: string | null
           role: string
         }
         Insert: {
           created_at?: string
           email: string
           id?: string
+          is_active?: boolean | null
+          mobile_number?: string | null
+          name?: string | null
           role: string
         }
         Update: {
           created_at?: string
           email?: string
           id?: string
+          is_active?: boolean | null
+          mobile_number?: string | null
+          name?: string | null
           role?: string
         }
         Relationships: []
       }
       exam_content: {
         Row: {
-          id: string
-          exam_type: string
+          assigned_by: string | null
           content_type: string
+          created_at: string
+          data: Json
+          exam_type: string
+          id: string
+          is_from_pyp: boolean
           language: string
           subject: string | null
-          topic: string | null
-          data: Json
-          is_from_pyp: boolean
-          year: number | null
           target_class: string | null
           target_student_id: string | null
-          assigned_by: string | null
-          created_at: string
+          topic: string | null
           updated_at: string
+          year: number | null
         }
         Insert: {
-          id?: string
-          exam_type: string
+          assigned_by?: string | null
           content_type: string
+          created_at?: string
+          data: Json
+          exam_type: string
+          id?: string
+          is_from_pyp?: boolean
           language?: string
           subject?: string | null
-          topic?: string | null
-          data: Json
-          is_from_pyp?: boolean
-          year?: number | null
           target_class?: string | null
           target_student_id?: string | null
-          assigned_by?: string | null
-          created_at?: string
+          topic?: string | null
           updated_at?: string
+          year?: number | null
         }
         Update: {
-          id?: string
-          exam_type?: string
+          assigned_by?: string | null
           content_type?: string
+          created_at?: string
+          data?: Json
+          exam_type?: string
+          id?: string
+          is_from_pyp?: boolean
           language?: string
           subject?: string | null
-          topic?: string | null
-          data?: Json
-          is_from_pyp?: boolean
-          year?: number | null
           target_class?: string | null
           target_student_id?: string | null
-          assigned_by?: string | null
-          created_at?: string
+          topic?: string | null
           updated_at?: string
+          year?: number | null
         }
         Relationships: []
       }
       fee_payments: {
         Row: {
-          amount: number
           created_at: string
           id: string
           notes: string | null
+          payment_amount: number
           payment_date: string
           payment_method: string
-          student_id: string
+          receipt_number: string | null
+          student_fees_id: string
+          submitted_utr: string | null
           transaction_id: string | null
+          verification_notes: string | null
+          verification_status: string
+          verified_at: string | null
+          verified_by: string | null
         }
         Insert: {
-          amount: number
           created_at?: string
           id?: string
           notes?: string | null
+          payment_amount: number
           payment_date?: string
           payment_method: string
-          student_id: string
+          receipt_number?: string | null
+          student_fees_id: string
+          submitted_utr?: string | null
           transaction_id?: string | null
+          verification_notes?: string | null
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
         }
         Update: {
-          amount?: number
           created_at?: string
           id?: string
           notes?: string | null
+          payment_amount?: number
           payment_date?: string
           payment_method?: string
-          student_id?: string
+          receipt_number?: string | null
+          student_fees_id?: string
+          submitted_utr?: string | null
           transaction_id?: string | null
+          verification_notes?: string | null
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
         }
         Relationships: [
           {
-            foreignKeyName: "fee_payments_student_id_fkey"
-            columns: ["student_id"]
+            foreignKeyName: "fee_payments_student_fees_id_fkey"
+            columns: ["student_fees_id"]
             isOneToOne: false
-            referencedRelation: "applications"
+            referencedRelation: "student_fees"
             referencedColumns: ["id"]
           },
         ]
       }
       homework: {
         Row: {
-          assigned_date: string
-          class: string
+          assigned_by: string
+          assigned_to_class: string
+          assigned_to_students: string[] | null
           created_at: string
-          description: string
-          due_date: string
+          description: string | null
+          google_drive_link: string
           id: string
           subject: string
           title: string
+          updated_at: string | null
         }
         Insert: {
-          assigned_date: string
-          class: string
+          assigned_by: string
+          assigned_to_class: string
+          assigned_to_students?: string[] | null
           created_at?: string
-          description: string
-          due_date: string
+          description?: string | null
+          google_drive_link: string
           id?: string
           subject: string
           title: string
+          updated_at?: string | null
         }
         Update: {
-          assigned_date?: string
-          class?: string
+          assigned_by?: string
+          assigned_to_class?: string
+          assigned_to_students?: string[] | null
           created_at?: string
-          description?: string
-          due_date?: string
+          description?: string | null
+          google_drive_link?: string
           id?: string
           subject?: string
           title?: string
+          updated_at?: string | null
         }
         Relationships: []
       }
       institution_settings: {
         Row: {
-          created_at: string
+          address: string | null
+          created_at: string | null
           id: string
-          key: string
-          value: Json
+          merchant_name: string
+          phone: string | null
+          updated_at: string | null
+          upi_id: string
+        }
+        Insert: {
+          address?: string | null
+          created_at?: string | null
+          id?: string
+          merchant_name: string
+          phone?: string | null
+          updated_at?: string | null
+          upi_id: string
+        }
+        Update: {
+          address?: string | null
+          created_at?: string | null
+          id?: string
+          merchant_name?: string
+          phone?: string | null
+          updated_at?: string | null
+          upi_id?: string
+        }
+        Relationships: []
+      }
+      notifications: {
+        Row: {
+          created_at: string
+          filter_type: string
+          filter_value: string | null
+          id: string
+          message: string
+          sender_id: string | null
         }
         Insert: {
           created_at?: string
+          filter_type: string
+          filter_value?: string | null
           id?: string
-          key: string
-          value: Json
+          message: string
+          sender_id?: string | null
         }
         Update: {
           created_at?: string
+          filter_type?: string
+          filter_value?: string | null
           id?: string
-          key?: string
-          value?: Json
+          message?: string
+          sender_id?: string | null
         }
         Relationships: []
       }
       student_fees: {
         Row: {
-          amount_paid: number
+          application_id: string
           created_at: string
+          fee_breakdown: Json | null
+          fee_category: string | null
           id: string
-          last_payment_date: string | null
+          paid_amount: number
+          paid_date: string | null
           payment_status: string
-          student_id: string
+          pending_amount: number
           total_fees: number
+          updated_at: string | null
         }
         Insert: {
-          amount_paid?: number
+          application_id: string
           created_at?: string
+          fee_breakdown?: Json | null
+          fee_category?: string | null
           id?: string
-          last_payment_date?: string | null
+          paid_amount?: number
+          paid_date?: string | null
           payment_status?: string
-          student_id: string
+          pending_amount?: number
           total_fees: number
+          updated_at?: string | null
         }
         Update: {
-          amount_paid?: number
+          application_id?: string
           created_at?: string
+          fee_breakdown?: Json | null
+          fee_category?: string | null
           id?: string
-          last_payment_date?: string | null
+          paid_amount?: number
+          paid_date?: string | null
           payment_status?: string
-          student_id?: string
+          pending_amount?: number
           total_fees?: number
+          updated_at?: string | null
         }
         Relationships: [
           {
-            foreignKeyName: "student_fees_student_id_fkey"
-            columns: ["student_id"]
+            foreignKeyName: "student_fees_application_id_fkey"
+            columns: ["application_id"]
             isOneToOne: true
             referencedRelation: "applications"
             referencedColumns: ["id"]
@@ -395,30 +441,36 @@ export type Database = {
       student_marks: {
         Row: {
           created_at: string
-          exam_name: string
           id: string
           marks_obtained: number
-          max_marks: number
           student_id: string
           subject: string
+          test_date: string
+          test_name: string
+          total_marks: number
+          updated_at: string | null
         }
         Insert: {
           created_at?: string
-          exam_name: string
           id?: string
           marks_obtained: number
-          max_marks: number
           student_id: string
           subject: string
+          test_date: string
+          test_name: string
+          total_marks: number
+          updated_at?: string | null
         }
         Update: {
           created_at?: string
-          exam_name?: string
           id?: string
           marks_obtained?: number
-          max_marks?: number
           student_id?: string
           subject?: string
+          test_date?: string
+          test_name?: string
+          total_marks?: number
+          updated_at?: string | null
         }
         Relationships: [
           {
@@ -432,40 +484,40 @@ export type Database = {
       }
       student_quiz_results: {
         Row: {
-          id: string
-          student_id: string | null
-          exam_type: string
-          content_id: string | null
-          score: number
-          total_questions: number
-          quiz_data: Json
-          language: string
           attempt_number: number
+          content_id: string | null
           created_at: string
+          exam_type: string
+          id: string
+          language: string
+          quiz_data: Json
+          score: number
+          student_id: string | null
+          total_questions: number
         }
         Insert: {
-          id?: string
-          student_id?: string | null
-          exam_type: string
-          content_id?: string | null
-          score: number
-          total_questions: number
-          quiz_data: Json
-          language?: string
           attempt_number?: number
+          content_id?: string | null
           created_at?: string
+          exam_type: string
+          id?: string
+          language?: string
+          quiz_data: Json
+          score: number
+          student_id?: string | null
+          total_questions: number
         }
         Update: {
-          id?: string
-          student_id?: string | null
-          exam_type?: string
-          content_id?: string | null
-          score?: number
-          total_questions?: number
-          quiz_data?: Json
-          language?: string
           attempt_number?: number
+          content_id?: string | null
           created_at?: string
+          exam_type?: string
+          id?: string
+          language?: string
+          quiz_data?: Json
+          score?: number
+          student_id?: string | null
+          total_questions?: number
         }
         Relationships: []
       }
@@ -474,7 +526,39 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      check_is_admin: {
+        Args: Record<string, never>
+        Returns: boolean
+      }
+      get_student_leaderboard: {
+        Args: Record<string, never>
+        Returns: {
+          class: string
+          full_name: string
+          id: string
+          total_score: number
+        }[]
+      }
+      is_admin_user: {
+        Args: Record<string, never>
+        Returns: boolean
+      }
+      student_login_lookup: {
+        Args: {
+          input_mobile: string
+          input_dob: string
+        }
+        Returns: {
+          admission_number: string
+          class: string
+          contact_number: string
+          email: string
+          father_name: string
+          full_name: string
+          id: string
+          second_contact_number: string | null
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

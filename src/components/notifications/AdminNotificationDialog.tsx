@@ -31,8 +31,8 @@ export function AdminNotificationDialog() {
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
                 <Button variant="ghost" size="icon" className="rounded-full relative">
-                    <Bell className="h-5 w-5 text-gray-600 dark:text-gray-300" />
-                    <span className="absolute top-2 right-2 w-2 h-2 bg-blue-500 rounded-full"></span>
+                    <Bell className="h-5 w-5 text-on-surface-variant" />
+                    <span className="absolute top-2 right-2 w-2 h-2 bg-primary rounded-full"></span>
                 </Button>
             </DialogTrigger>
             <DialogContent className="w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] sm:max-w-[500px] max-h-[88svh] overflow-y-auto rounded-2xl p-4 sm:p-6">
@@ -58,7 +58,7 @@ export function AdminNotificationDialog() {
                                 className="min-h-[100px]"
                             />
                         </div>
-                        <div className="text-sm text-gray-500">
+                        <div className="text-sm text-on-surface-variant">
                             This notification will be sent to all students.
                         </div>
                         <div className="flex justify-end">
@@ -71,16 +71,16 @@ export function AdminNotificationDialog() {
                     <TabsContent value="history">
                         <ScrollArea className="h-[300px] w-full rounded-md border p-4">
                             {notifications.length === 0 ? (
-                                <div className="text-center text-sm text-gray-500 py-8">
+                                <div className="text-center text-sm text-on-surface-variant py-8">
                                     No notifications sent yet.
                                 </div>
                             ) : (
                                 <div className="space-y-4">
                                     {notifications.map((notification) => (
-                                        <div key={notification.id} className="flex items-start justify-between p-3 border rounded-lg bg-gray-50 dark:bg-gray-900/50">
+                                        <div key={notification.id} className="flex items-start justify-between p-3 border border-outline-variant rounded-xl bg-surface-container-low">
                                             <div className="space-y-1">
-                                                <p className="text-sm font-medium leading-none">{notification.message}</p>
-                                                <p className="text-xs text-gray-500">
+                                                <p className="text-sm font-medium leading-none text-on-surface">{notification.message}</p>
+                                                <p className="text-xs text-on-surface-variant">
                                                     {formatDistanceToNow(new Date(notification.created_at), { addSuffix: true })}
                                                 </p>
                                             </div>

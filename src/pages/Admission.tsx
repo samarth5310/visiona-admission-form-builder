@@ -1,5 +1,4 @@
-import React, { useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useState } from 'react';
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import * as z from "zod"
@@ -22,12 +21,14 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Download, FileText, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ClipboardList } from 'lucide-react';
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import PDFPreview from "@/components/PDFPreview";
+import { prepareDocumentFile, MAX_DOCUMENT_IMAGE_BYTES } from "@/utils/imageCompression";
+import { uploadDocumentToStorage } from "@/utils/r2Storage";
 
-const MAX_FILE_SIZE = 50 * 1024; // 50KB in bytes
+const MAX_PHOTO_BYTES = MAX_DOCUMENT_IMAGE_BYTES;
 
 const formSchema = z.object({
   admissionNumber: z.string().optional(),
@@ -35,8 +36,8 @@ const formSchema = z.object({
   fullName: z.string().min(2, {
     message: "Full Name must be at least 2 characters.",
   }),
-  dateOfBirth: z.string({
-    required_error: "A date of birth is required.",
+  dateOfBirth: z.string().min(1, {
+    message: "A date of birth is required.",
   }),
   gender: z.string().optional(),
   class: z.string().optional(),
@@ -70,18 +71,17 @@ const formSchema = z.object({
   transactionId: z.string().optional(),
   amountPaid: z.string().optional(),
   place: z.string().optional(),
-  declarationDate: z.string({
-    required_error: "A declaration date is required.",
+  declarationDate: z.string().min(1, {
+    message: "A declaration date is required.",
   }),
   studentPhoto: z.instanceof(File).optional().refine((file) => {
     if (!file) return true;
-    return file.size <= MAX_FILE_SIZE;
-  }, "Student photo must be less than 50KB"),
+    return file.size <= MAX_PHOTO_BYTES * 2;
+  }, "Student photo must be less than 300KB"),
 })
 
 const Admission = () => {
   const { toast } = useToast();
-  const { isDarkMode } = useOutletContext<{ isDarkMode: boolean }>();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -116,16 +116,28 @@ const Admission = () => {
     },
   })
 
-  const validateFileSize = (file: File) => {
-    if (file.size > MAX_FILE_SIZE) {
+  const handlePhotoChange = async (
+    rawFile: File,
+    onValid: (file: File) => void,
+    resetInput: () => void
+  ) => {
+    try {
+      const { file, compressed } = await prepareDocumentFile(rawFile, MAX_PHOTO_BYTES);
+      onValid(file);
+      if (compressed) {
+        toast({
+          title: "Photo Optimized",
+          description: `Compressed photo to ${Math.round(file.size / 1024)}KB.`,
+        });
+      }
+    } catch (err) {
+      resetInput();
       toast({
-        title: "File Too Large",
-        description: `File size must be less than 50KB. Current file is ${Math.round(file.size / 1024)}KB.`,
+        title: "Photo Rejected",
+        description: err instanceof Error ? err.message : "Could not process photo.",
         variant: "destructive",
       });
-      return false;
     }
-    return true;
   };
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
@@ -176,14 +188,11 @@ const Admission = () => {
 
       if (values.studentPhoto && values.studentPhoto instanceof File) {
         const fileName = `${application.id}/student_photo_${Date.now()}_${values.studentPhoto.name}`;
-
-        const { data: uploadData, error: uploadError } = await supabase.storage
-          .from('application-documents')
-          .upload(fileName, values.studentPhoto);
-
-        if (uploadError) {
-          throw new Error(`Failed to upload student photo: ${uploadError.message}`);
-        }
+        const uploadResult = await uploadDocumentToStorage(
+          fileName,
+          values.studentPhoto,
+          values.studentPhoto.type || 'image/jpeg'
+        );
 
         const { error: docError } = await supabase
           .from('application_documents')
@@ -191,7 +200,7 @@ const Admission = () => {
             application_id: application.id,
             document_type: 'student_photo',
             file_name: values.studentPhoto.name,
-            file_path: uploadData.path
+            file_path: uploadResult.filePath
           });
 
         if (docError) {
@@ -265,36 +274,37 @@ const Admission = () => {
   };
 
   return (
-    <div className={`min-h-full ${isDarkMode ? 'bg-gray-900 text-white' : 'bg-gradient-to-br from-blue-50 via-white to-purple-50 text-gray-900'}`}>
-      <div className="container mx-auto px-4 py-8">
-        <div className="max-w-5xl mx-auto space-y-8">
-          <div className="text-center space-y-4">
-            <h1 className={`text-3xl sm:text-4xl font-bold ${isDarkMode ? 'text-white' : 'text-gray-800'}`}>
-              New Admission
-            </h1>
-            <p className={`text-lg ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-              Enter student details for new admission
-            </p>
-          </div>
+    <div className="space-y-5 animate-in">
+      <div className="flex items-center gap-4 rounded-[12px] px-5 py-4 border border-outline-variant bg-surface-container-lowest dark:bg-surface-container shadow-tactile">
+        <div className="p-3 rounded-[10px] bg-tertiary-container/15 text-tertiary">
+          <ClipboardList className="h-6 w-6" />
+        </div>
+        <div>
+          <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface">New Admission</h1>
+          <p className="text-sm text-on-surface-variant">Enter student details for new admission</p>
+        </div>
+      </div>
+
+      <div className="max-w-5xl mx-auto space-y-6">
 
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
 
               {/* Mobile Step Indicator - Only visible on mobile */}
               <div className="sm:hidden">
-                <div className={`p-4 rounded-lg ${isDarkMode ? 'bg-gray-800 border border-gray-700' : 'bg-white border border-gray-200 shadow-sm'}`}>
+                <div className="p-4 rounded-xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container shadow-tactile">
                   <div className="flex items-center justify-between mb-2">
-                    <span className={`text-sm font-medium ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                    <span className="text-sm font-medium text-on-surface-variant">
                       Step {currentStep} of {totalSteps}
                     </span>
-                    <span className={`text-sm font-semibold ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`}>
+                    <span className="text-sm font-semibold text-primary">
                       {stepTitles[currentStep - 1]}
                     </span>
                   </div>
                   {/* Progress bar */}
-                  <div className={`h-2 rounded-full ${isDarkMode ? 'bg-gray-700' : 'bg-gray-200'}`}>
+                  <div className="h-2 rounded-full bg-surface-container-high">
                     <div
-                      className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                      className="h-full rounded-full bg-primary transition-all duration-300"
                       style={{ width: `${(currentStep / totalSteps) * 100}%` }}
                     />
                   </div>
@@ -306,10 +316,10 @@ const Admission = () => {
                         type="button"
                         onClick={() => setCurrentStep(i + 1)}
                         className={`w-6 h-6 rounded-full text-xs font-medium transition-all ${i + 1 === currentStep
-                          ? 'bg-emerald-500 text-white'
+                          ? 'bg-primary text-primary-foreground'
                           : i + 1 < currentStep
-                            ? isDarkMode ? 'bg-emerald-700 text-emerald-200' : 'bg-emerald-200 text-emerald-700'
-                            : isDarkMode ? 'bg-gray-700 text-gray-400' : 'bg-gray-200 text-gray-500'
+                            ? 'bg-primary-container/30 text-primary'
+                            : 'bg-surface-container-high text-on-surface-variant'
                           }`}
                       >
                         {i + 1}
@@ -321,8 +331,8 @@ const Admission = () => {
 
               {/* Step 1: Admission Details & Photo */}
               <div className={`sm:block ${currentStep === 1 ? 'block' : 'hidden sm:block'}`}>
-                <div className={`p-6 rounded-lg border ${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200 shadow-sm'}`}>
-                  <h3 className={`text-xl font-semibold mb-4 border-b pb-2 ${isDarkMode ? 'text-white border-gray-700' : 'text-gray-700 border-gray-200'}`}>
+                <div className="p-6 rounded-xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container shadow-tactile">
+                  <h3 className="text-xl font-headline font-semibold mb-4 border-b border-outline-variant pb-2 text-on-surface">
                     Admission Details
                   </h3>
                   <div className="flex flex-col lg:flex-row gap-6">
@@ -332,9 +342,9 @@ const Admission = () => {
                         name="admissionNumber"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Admission Number</FormLabel>
+                            <FormLabel>Admission Number</FormLabel>
                             <FormControl>
-                              <Input placeholder="Enter admission number" {...field} className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'} />
+                              <Input placeholder="Enter admission number" {...field} />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -346,14 +356,14 @@ const Admission = () => {
                         name="admissionType"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Admission Type</FormLabel>
+                            <FormLabel>Admission Type</FormLabel>
                             <Select onValueChange={field.onChange} defaultValue={field.value}>
                               <FormControl>
-                                <SelectTrigger className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'}>
+                                <SelectTrigger>
                                   <SelectValue placeholder="Select admission type" />
                                 </SelectTrigger>
                               </FormControl>
-                              <SelectContent className={isDarkMode ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white border-gray-200'}>
+                              <SelectContent>
                                 <SelectItem value="residential">Residential</SelectItem>
                                 <SelectItem value="local">Local</SelectItem>
                               </SelectContent>
@@ -368,26 +378,25 @@ const Admission = () => {
                         name="studentPhoto"
                         render={({ field }) => (
                           <FormItem className="sm:col-span-2">
-                            <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Student Photo</FormLabel>
+                            <FormLabel>Student Photo</FormLabel>
                             <FormControl>
                               <Input
                                 type="file"
                                 accept="image/*"
                                 onChange={(e) => {
+                                  const inputEl = e.currentTarget;
                                   if (e.target.files && e.target.files[0]) {
-                                    const file = e.target.files[0];
-                                    if (validateFileSize(file)) {
-                                      field.onChange(file);
-                                    } else {
-                                      e.target.value = '';
-                                    }
+                                    void handlePhotoChange(
+                                      e.target.files[0],
+                                      (compressedFile) => field.onChange(compressedFile),
+                                      () => { inputEl.value = ''; }
+                                    );
                                   }
                                 }}
-                                className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'}
                               />
                             </FormControl>
-                            <FormDescription className={isDarkMode ? 'text-gray-400' : 'text-gray-500'}>
-                              Maximum file size: 50KB
+                            <FormDescription>
+                              Large photos are auto-compressed for upload
                             </FormDescription>
                             <FormMessage />
                           </FormItem>
@@ -397,7 +406,7 @@ const Admission = () => {
 
                     {/* Student Photo Display Box */}
                     <div className="flex-shrink-0 self-center lg:self-start">
-                      <div className={`w-24 h-24 border-2 rounded-lg flex items-center justify-center overflow-hidden mx-auto lg:mx-0 ${isDarkMode ? 'border-gray-600 bg-gray-700' : 'border-gray-300 bg-gray-100'}`}>
+                      <div className="w-24 h-24 border-2 border-outline-variant bg-surface-container-low rounded-xl flex items-center justify-center overflow-hidden mx-auto lg:mx-0">
                         {form.watch('studentPhoto') && createSafeObjectURL(form.watch('studentPhoto')) ? (
                           <img
                             src={createSafeObjectURL(form.watch('studentPhoto'))}
@@ -405,7 +414,7 @@ const Admission = () => {
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          <div className={`text-xs text-center p-1 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                          <div className="text-xs text-center p-1 text-on-surface-variant">
                             Student Photo
                           </div>
                         )}
@@ -415,11 +424,7 @@ const Admission = () => {
                 </div>
                 {/* Mobile Navigation for Step 1 */}
                 <div className="sm:hidden flex justify-end mt-4">
-                  <Button
-                    type="button"
-                    onClick={nextStep}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                  >
+                  <Button type="button" onClick={nextStep}>
                     Next <ChevronRight className="ml-1 h-4 w-4" />
                   </Button>
                 </div>
@@ -427,8 +432,8 @@ const Admission = () => {
 
               {/* Step 2: Student Information */}
               <div className={`sm:block ${currentStep === 2 ? 'block' : 'hidden sm:block'}`}>
-                <div className={`p-6 rounded-lg border ${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200 shadow-sm'}`}>
-                  <h3 className={`text-xl font-semibold mb-4 border-b pb-2 ${isDarkMode ? 'text-white border-gray-700' : 'text-gray-700 border-gray-200'}`}>
+                <div className="p-6 rounded-xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container shadow-tactile">
+                  <h3 className="text-xl font-headline font-semibold mb-4 border-b border-outline-variant pb-2 text-on-surface">
                     Student Information
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -437,9 +442,9 @@ const Admission = () => {
                       name="fullName"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Full Name</FormLabel>
+                          <FormLabel>Full Name</FormLabel>
                           <FormControl>
-                            <Input placeholder="Enter full name" {...field} className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'} />
+                            <Input placeholder="Enter full name" {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -450,9 +455,9 @@ const Admission = () => {
                       name="dateOfBirth"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Date of Birth</FormLabel>
+                          <FormLabel>Date of Birth</FormLabel>
                           <FormControl>
-                            <Input type="date" {...field} className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'} />
+                            <Input type="date" {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -463,14 +468,14 @@ const Admission = () => {
                       name="gender"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Gender</FormLabel>
+                          <FormLabel>Gender</FormLabel>
                           <Select onValueChange={field.onChange} defaultValue={field.value}>
                             <FormControl>
-                              <SelectTrigger className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'}>
+                              <SelectTrigger>
                                 <SelectValue placeholder="Select gender" />
                               </SelectTrigger>
                             </FormControl>
-                            <SelectContent className={isDarkMode ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white border-gray-200'}>
+                            <SelectContent>
                               <SelectItem value="male">Male</SelectItem>
                               <SelectItem value="female">Female</SelectItem>
                               <SelectItem value="other">Other</SelectItem>
@@ -485,14 +490,14 @@ const Admission = () => {
                       name="class"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Class</FormLabel>
+                          <FormLabel>Class</FormLabel>
                           <Select onValueChange={field.onChange} defaultValue={field.value}>
                             <FormControl>
-                              <SelectTrigger className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'}>
+                              <SelectTrigger>
                                 <SelectValue placeholder="Select class" />
                               </SelectTrigger>
                             </FormControl>
-                            <SelectContent className={isDarkMode ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white border-gray-200'}>
+                            <SelectContent>
                               <SelectItem value="3rd">3rd Standard</SelectItem>
                               <SelectItem value="4th">4th Standard</SelectItem>
                               <SelectItem value="5th">5th Standard</SelectItem>
@@ -507,9 +512,9 @@ const Admission = () => {
                       name="currentSchool"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Current School</FormLabel>
+                          <FormLabel>Current School</FormLabel>
                           <FormControl>
-                            <Input placeholder="Enter current school" {...field} className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'} />
+                            <Input placeholder="Enter current school" {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -520,9 +525,9 @@ const Admission = () => {
                       name="aadhaarNumber"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Aadhaar Number *</FormLabel>
+                          <FormLabel>Aadhaar Number *</FormLabel>
                           <FormControl>
-                            <Input placeholder="Enter 12-digit Aadhaar number" {...field} maxLength={12} className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'} />
+                            <Input placeholder="Enter 12-digit Aadhaar number" {...field} maxLength={12} className="font-numeric" />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -532,19 +537,10 @@ const Admission = () => {
                 </div>
                 {/* Mobile Navigation for Step 2 */}
                 <div className="sm:hidden flex justify-between mt-4">
-                  <Button
-                    type="button"
-                    onClick={prevStep}
-                    variant="outline"
-                    className={isDarkMode ? 'border-gray-600 text-gray-300' : ''}
-                  >
+                  <Button type="button" onClick={prevStep} variant="outline">
                     <ChevronLeft className="mr-1 h-4 w-4" /> Previous
                   </Button>
-                  <Button
-                    type="button"
-                    onClick={nextStep}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                  >
+                  <Button type="button" onClick={nextStep}>
                     Next <ChevronRight className="ml-1 h-4 w-4" />
                   </Button>
                 </div>
@@ -552,8 +548,8 @@ const Admission = () => {
 
               {/* Step 3: Parent/Guardian Information */}
               <div className={`sm:block ${currentStep === 3 ? 'block' : 'hidden sm:block'}`}>
-                <div className={`p-6 rounded-lg border ${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200 shadow-sm'}`}>
-                  <h3 className={`text-xl font-semibold mb-4 border-b pb-2 ${isDarkMode ? 'text-white border-gray-700' : 'text-gray-700 border-gray-200'}`}>
+                <div className="p-6 rounded-xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container shadow-tactile">
+                  <h3 className="text-xl font-headline font-semibold mb-4 border-b border-outline-variant pb-2 text-on-surface">
                     Parent/Guardian Information
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -562,9 +558,9 @@ const Admission = () => {
                       name="fatherName"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Father's Name</FormLabel>
+                          <FormLabel>Father's Name</FormLabel>
                           <FormControl>
-                            <Input placeholder="Enter father's name" {...field} className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'} />
+                            <Input placeholder="Enter father's name" {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -575,9 +571,9 @@ const Admission = () => {
                       name="motherName"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Mother's Name</FormLabel>
+                          <FormLabel>Mother's Name</FormLabel>
                           <FormControl>
-                            <Input placeholder="Enter mother's name" {...field} className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'} />
+                            <Input placeholder="Enter mother's name" {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -588,9 +584,9 @@ const Admission = () => {
                       name="fatherOccupation"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Father's Occupation</FormLabel>
+                          <FormLabel>Father's Occupation</FormLabel>
                           <FormControl>
-                            <Input placeholder="Enter father's occupation" {...field} className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'} />
+                            <Input placeholder="Enter father's occupation" {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -601,9 +597,9 @@ const Admission = () => {
                       name="motherOccupation"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Mother's Occupation</FormLabel>
+                          <FormLabel>Mother's Occupation</FormLabel>
                           <FormControl>
-                            <Input placeholder="Enter mother's occupation" {...field} className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'} />
+                            <Input placeholder="Enter mother's occupation" {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -614,9 +610,9 @@ const Admission = () => {
                       name="contactNumber"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Contact Number</FormLabel>
+                          <FormLabel>Contact Number</FormLabel>
                           <FormControl>
-                            <Input placeholder="Enter contact number" {...field} className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'} />
+                            <Input placeholder="Enter contact number" {...field} className="font-numeric" />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -627,9 +623,9 @@ const Admission = () => {
                       name="email"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Email</FormLabel>
+                          <FormLabel>Email</FormLabel>
                           <FormControl>
-                            <Input placeholder="Enter email" {...field} className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'} />
+                            <Input placeholder="Enter email" {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -640,9 +636,9 @@ const Admission = () => {
                       name="satsNumber"
                       render={({ field }) => (
                         <FormItem className="sm:col-span-2">
-                          <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>SATS Number</FormLabel>
+                          <FormLabel>SATS Number</FormLabel>
                           <FormControl>
-                            <Input placeholder="Enter SATS number" {...field} className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'} />
+                            <Input placeholder="Enter SATS number" {...field} className="font-numeric" />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -652,19 +648,10 @@ const Admission = () => {
                 </div>
                 {/* Mobile Navigation for Step 3 */}
                 <div className="sm:hidden flex justify-between mt-4">
-                  <Button
-                    type="button"
-                    onClick={prevStep}
-                    variant="outline"
-                    className={isDarkMode ? 'border-gray-600 text-gray-300' : ''}
-                  >
+                  <Button type="button" onClick={prevStep} variant="outline">
                     <ChevronLeft className="mr-1 h-4 w-4" /> Previous
                   </Button>
-                  <Button
-                    type="button"
-                    onClick={nextStep}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                  >
+                  <Button type="button" onClick={nextStep}>
                     Next <ChevronRight className="ml-1 h-4 w-4" />
                   </Button>
                 </div>
@@ -672,8 +659,8 @@ const Admission = () => {
 
               {/* Step 4: Address */}
               <div className={`sm:block ${currentStep === 4 ? 'block' : 'hidden sm:block'}`}>
-                <div className={`p-6 rounded-lg border ${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200 shadow-sm'}`}>
-                  <h3 className={`text-xl font-semibold mb-4 border-b pb-2 ${isDarkMode ? 'text-white border-gray-700' : 'text-gray-700 border-gray-200'}`}>
+                <div className="p-6 rounded-xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container shadow-tactile">
+                  <h3 className="text-xl font-headline font-semibold mb-4 border-b border-outline-variant pb-2 text-on-surface">
                     Address
                   </h3>
                   <div className="grid grid-cols-1 gap-4">
@@ -682,9 +669,9 @@ const Admission = () => {
                       name="streetAddress"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Street Address</FormLabel>
+                          <FormLabel>Street Address</FormLabel>
                           <FormControl>
-                            <Input placeholder="Enter street address" {...field} className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'} />
+                            <Input placeholder="Enter street address" {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -696,9 +683,9 @@ const Admission = () => {
                         name="city"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>City</FormLabel>
+                            <FormLabel>City</FormLabel>
                             <FormControl>
-                              <Input placeholder="Enter city" {...field} className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'} />
+                              <Input placeholder="Enter city" {...field} />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -709,14 +696,14 @@ const Admission = () => {
                         name="state"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>State</FormLabel>
+                            <FormLabel>State</FormLabel>
                             <Select onValueChange={field.onChange} defaultValue={field.value}>
                               <FormControl>
-                                <SelectTrigger className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'}>
+                                <SelectTrigger>
                                   <SelectValue placeholder="Select state" />
                                 </SelectTrigger>
                               </FormControl>
-                              <SelectContent className={isDarkMode ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white border-gray-200'}>
+                              <SelectContent>
                                 <SelectItem value="Karnataka">Karnataka</SelectItem>
                                 <SelectItem value="Andhra Pradesh">Andhra Pradesh</SelectItem>
                                 <SelectItem value="Tamil Nadu">Tamil Nadu</SelectItem>
@@ -735,9 +722,9 @@ const Admission = () => {
                         name="pinCode"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>PIN Code</FormLabel>
+                            <FormLabel>PIN Code</FormLabel>
                             <FormControl>
-                              <Input placeholder="Enter PIN code" {...field} className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'} />
+                              <Input placeholder="Enter PIN code" {...field} className="font-numeric" />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -749,9 +736,9 @@ const Admission = () => {
                       name="landmark"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Landmark (Optional)</FormLabel>
+                          <FormLabel>Landmark (Optional)</FormLabel>
                           <FormControl>
-                            <Input placeholder="Enter landmark" {...field} className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'} />
+                            <Input placeholder="Enter landmark" {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -761,19 +748,10 @@ const Admission = () => {
                 </div>
                 {/* Mobile Navigation for Step 4 */}
                 <div className="sm:hidden flex justify-between mt-4">
-                  <Button
-                    type="button"
-                    onClick={prevStep}
-                    variant="outline"
-                    className={isDarkMode ? 'border-gray-600 text-gray-300' : ''}
-                  >
+                  <Button type="button" onClick={prevStep} variant="outline">
                     <ChevronLeft className="mr-1 h-4 w-4" /> Previous
                   </Button>
-                  <Button
-                    type="button"
-                    onClick={nextStep}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                  >
+                  <Button type="button" onClick={nextStep}>
                     Next <ChevronRight className="ml-1 h-4 w-4" />
                   </Button>
                 </div>
@@ -781,8 +759,8 @@ const Admission = () => {
 
               {/* Step 5: Academic Information */}
               <div className={`sm:block ${currentStep === 5 ? 'block' : 'hidden sm:block'}`}>
-                <div className={`p-6 rounded-lg border ${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200 shadow-sm'}`}>
-                  <h3 className={`text-xl font-semibold mb-4 border-b pb-2 ${isDarkMode ? 'text-white border-gray-700' : 'text-gray-700 border-gray-200'}`}>
+                <div className="p-6 rounded-xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container shadow-tactile">
+                  <h3 className="text-xl font-headline font-semibold mb-4 border-b border-outline-variant pb-2 text-on-surface">
                     Academic Information
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -791,9 +769,9 @@ const Admission = () => {
                       name="lastYearPercentage"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Last Year Percentage</FormLabel>
+                          <FormLabel>Last Year Percentage</FormLabel>
                           <FormControl>
-                            <Input placeholder="Enter percentage" {...field} className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'} />
+                            <Input placeholder="Enter percentage" {...field} className="font-numeric" />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -804,14 +782,14 @@ const Admission = () => {
                       name="category"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Category</FormLabel>
+                          <FormLabel>Category</FormLabel>
                           <Select onValueChange={field.onChange} defaultValue={field.value}>
                             <FormControl>
-                              <SelectTrigger className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'}>
+                              <SelectTrigger>
                                 <SelectValue placeholder="Select category" />
                               </SelectTrigger>
                             </FormControl>
-                            <SelectContent className={isDarkMode ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white border-gray-200'}>
+                            <SelectContent>
                               <SelectItem value="general">General</SelectItem>
                               <SelectItem value="obc">OBC</SelectItem>
                               <SelectItem value="sc">SC</SelectItem>
@@ -828,9 +806,9 @@ const Admission = () => {
                       name="subjectsWeakIn"
                       render={({ field }) => (
                         <FormItem className="sm:col-span-2">
-                          <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Subjects Weak In</FormLabel>
+                          <FormLabel>Subjects Weak In</FormLabel>
                           <FormControl>
-                            <Input placeholder="Enter subjects" {...field} className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'} />
+                            <Input placeholder="Enter subjects" {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -841,8 +819,8 @@ const Admission = () => {
                       name="examsPreparingFor"
                       render={({ field }) => (
                         <FormItem className="sm:col-span-2">
-                          <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Exams Preparing For</FormLabel>
-                          <FormDescription className={isDarkMode ? 'text-gray-400' : 'text-gray-500'}>
+                          <FormLabel>Exams Preparing For</FormLabel>
+                          <FormDescription>
                             Select all exams you are preparing for
                           </FormDescription>
                           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
@@ -859,9 +837,8 @@ const Admission = () => {
                                       field.onChange(currentValue.filter((value) => value !== exam.id));
                                     }
                                   }}
-                                  className={isDarkMode ? 'border-gray-500' : 'border-gray-300'}
                                 />
-                                <label htmlFor={exam.id} className={`text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                                <label htmlFor={exam.id} className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-on-surface">
                                   {exam.label}
                                 </label>
                               </div>
@@ -875,19 +852,10 @@ const Admission = () => {
                 </div>
                 {/* Mobile Navigation for Step 5 */}
                 <div className="sm:hidden flex justify-between mt-4">
-                  <Button
-                    type="button"
-                    onClick={prevStep}
-                    variant="outline"
-                    className={isDarkMode ? 'border-gray-600 text-gray-300' : ''}
-                  >
+                  <Button type="button" onClick={prevStep} variant="outline">
                     <ChevronLeft className="mr-1 h-4 w-4" /> Previous
                   </Button>
-                  <Button
-                    type="button"
-                    onClick={nextStep}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                  >
+                  <Button type="button" onClick={nextStep}>
                     Next <ChevronRight className="ml-1 h-4 w-4" />
                   </Button>
                 </div>
@@ -895,8 +863,8 @@ const Admission = () => {
 
               {/* Step 6: Fee Payment Details & Submit */}
               <div className={`sm:block ${currentStep === 6 ? 'block' : 'hidden sm:block'} space-y-6`}>
-                <div className={`p-6 rounded-lg border ${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200 shadow-sm'}`}>
-                  <h3 className={`text-xl font-semibold mb-4 border-b pb-2 ${isDarkMode ? 'text-white border-gray-700' : 'text-gray-700 border-gray-200'}`}>
+                <div className="p-6 rounded-xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container shadow-tactile">
+                  <h3 className="text-xl font-headline font-semibold mb-4 border-b border-outline-variant pb-2 text-on-surface">
                     Fee Payment Details
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -905,9 +873,9 @@ const Admission = () => {
                       name="paymentMode"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Payment Mode</FormLabel>
+                          <FormLabel>Payment Mode</FormLabel>
                           <FormControl>
-                            <Input placeholder="Enter payment mode" {...field} className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'} />
+                            <Input placeholder="Enter payment mode" {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -918,9 +886,9 @@ const Admission = () => {
                       name="transactionId"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Transaction ID</FormLabel>
+                          <FormLabel>Transaction ID</FormLabel>
                           <FormControl>
-                            <Input placeholder="Enter transaction ID" {...field} className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'} />
+                            <Input placeholder="Enter transaction ID" {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -931,9 +899,9 @@ const Admission = () => {
                       name="amountPaid"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Amount Paid</FormLabel>
+                          <FormLabel>Amount Paid</FormLabel>
                           <FormControl>
-                            <Input placeholder="Enter amount paid" {...field} className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'} />
+                            <Input placeholder="Enter amount paid" {...field} className="font-numeric" />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -943,8 +911,8 @@ const Admission = () => {
                 </div>
 
                 {/* Declarations */}
-                <div className={`p-6 rounded-lg border ${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200 shadow-sm'}`}>
-                  <h3 className={`text-xl font-semibold mb-4 border-b pb-2 ${isDarkMode ? 'text-white border-gray-700' : 'text-gray-700 border-gray-200'}`}>
+                <div className="p-6 rounded-xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container shadow-tactile">
+                  <h3 className="text-xl font-headline font-semibold mb-4 border-b border-outline-variant pb-2 text-on-surface">
                     Declarations
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -953,9 +921,9 @@ const Admission = () => {
                       name="place"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Place</FormLabel>
+                          <FormLabel>Place</FormLabel>
                           <FormControl>
-                            <Input placeholder="Enter place" {...field} className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'} />
+                            <Input placeholder="Enter place" {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -966,9 +934,9 @@ const Admission = () => {
                       name="declarationDate"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Declaration Date</FormLabel>
+                          <FormLabel>Declaration Date</FormLabel>
                           <FormControl>
-                            <Input type="date" {...field} className={isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'} />
+                            <Input type="date" {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -979,12 +947,7 @@ const Admission = () => {
 
                 {/* Mobile Previous Button for Step 6 */}
                 <div className="sm:hidden flex justify-start mb-4">
-                  <Button
-                    type="button"
-                    onClick={prevStep}
-                    variant="outline"
-                    className={isDarkMode ? 'border-gray-600 text-gray-300' : ''}
-                  >
+                  <Button type="button" onClick={prevStep} variant="outline">
                     <ChevronLeft className="mr-1 h-4 w-4" /> Previous
                   </Button>
                 </div>
@@ -995,7 +958,7 @@ const Admission = () => {
                   <Button
                     type="submit"
                     size="lg"
-                    className={`px-8 py-3 text-base font-semibold w-full sm:w-auto ${isDarkMode ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-gray-900 hover:bg-gray-800 text-white'}`}
+                    className="px-8 py-3 text-base font-semibold w-full sm:w-auto"
                     disabled={isSubmitting}
                   >
                     {isSubmitting ? "Submitting..." : "Submit Application"}
@@ -1006,7 +969,6 @@ const Admission = () => {
             </form>
           </Form>
         </div>
-      </div>
     </div>
   );
 };

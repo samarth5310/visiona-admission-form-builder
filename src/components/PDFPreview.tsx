@@ -7,7 +7,8 @@ import { Eye, Download, MessageCircle } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 import { useToast } from '@/hooks/use-toast';
-import { supabase } from '@/integrations/supabase/client';
+import { ACADEMY_CONFIG, getAcademicYear } from '@/config/academy';
+import { uploadDocumentToStorage } from '@/utils/r2Storage';
 
 interface PDFPreviewProps {
   formData: any;
@@ -25,8 +26,6 @@ const PDFPreview: React.FC<PDFPreviewProps> = ({ formData }) => {
     if (!formContentRef.current) {
       throw new Error('Unable to generate PDF. Please try again.');
     }
-
-    console.log('Starting PDF generation...');
 
     const pdf = new jsPDF('p', 'mm', 'a4');
     const pageWidth = pdf.internal.pageSize.getWidth();
@@ -143,7 +142,6 @@ const PDFPreview: React.FC<PDFPreviewProps> = ({ formData }) => {
 
     // Convert to blob
     const pdfBlob = pdf.output('blob');
-    console.log(`PDF size: ${(pdfBlob.size / 1024).toFixed(2)} KB`);
 
     return pdfBlob;
   };
@@ -151,34 +149,8 @@ const PDFPreview: React.FC<PDFPreviewProps> = ({ formData }) => {
   const savePDFToStorage = async (pdfBlob: Blob): Promise<string> => {
     const fileName = `${formData.fullName || 'Student'}_Application_${Date.now()}.pdf`;
     const filePath = `applications/${fileName}`;
-
-    console.log('Uploading PDF to Supabase Storage...');
-
-    const { data, error } = await supabase.storage
-      .from('application-documents')
-      .upload(filePath, pdfBlob, {
-        contentType: 'application/pdf',
-        upsert: false
-      });
-
-    if (error) {
-      console.error('Storage upload error:', error);
-      throw new Error(`Failed to save PDF: ${error.message}`);
-    }
-
-    console.log('PDF uploaded successfully:', data);
-
-    // Get public URL
-    const { data: publicUrlData } = supabase.storage
-      .from('application-documents')
-      .getPublicUrl(filePath);
-
-    if (!publicUrlData?.publicUrl) {
-      throw new Error('Failed to get public URL for PDF');
-    }
-
-    console.log('Public URL generated:', publicUrlData.publicUrl);
-    return publicUrlData.publicUrl;
+    const result = await uploadDocumentToStorage(filePath, pdfBlob, 'application/pdf');
+    return result.url;
   };
 
   const downloadPDF = async () => {
@@ -194,8 +166,6 @@ const PDFPreview: React.FC<PDFPreviewProps> = ({ formData }) => {
         });
         return;
       }
-
-      console.log('PDF download requested for:', formData.fullName);
 
       // Generate PDF
       const pdfBlob = await generatePDF();
@@ -297,15 +267,15 @@ const PDFPreview: React.FC<PDFPreviewProps> = ({ formData }) => {
           <div className="flex items-start justify-between border-b-2 border-gray-800 pb-4 mb-4">
             <div className="flex items-center gap-4">
               <img
-                src="/lovable-uploads/b537825f-b519-4377-84f5-fa9b1a028acf.png"
-                alt="Logo"
-                className="w-16 h-16 object-contain"
+                src="/logo.png"
+                alt="Visiona Education Academy Logo"
+                className="w-16 h-16 object-contain shrink-0"
               />
               <div>
-                <h1 className="text-xl font-bold text-gray-900 uppercase tracking-wide">Visiona Education Academy</h1>
-                <p className="text-sm text-gray-600 font-medium mt-1">Coaching Centre for 3rd-5th Standard Competitive Exams</p>
-                <p className="text-xs text-gray-500 mt-1">Navodaya | Sainik | Morarji | Kittur | Alvas</p>
-                <p className="text-xs text-gray-500 mt-1">21st Cross Vidyagiri Bagalkot | +91 73494 20496</p>
+                <h1 className="text-xl font-bold text-gray-900 uppercase tracking-wide">{ACADEMY_CONFIG.name}</h1>
+                <p className="text-sm text-gray-600 font-medium mt-1">{ACADEMY_CONFIG.tagline}</p>
+                <p className="text-xs text-gray-500 mt-1">{ACADEMY_CONFIG.exams}</p>
+                <p className="text-xs text-gray-500 mt-1">{ACADEMY_CONFIG.addressShort} | {ACADEMY_CONFIG.primaryPhone}</p>
               </div>
             </div>
             {/* Photo Box */}
@@ -328,7 +298,7 @@ const PDFPreview: React.FC<PDFPreviewProps> = ({ formData }) => {
             <div className="flex justify-between items-center px-8 text-sm border-y border-gray-200 py-1.5 bg-gray-50">
               <div>
                 <span className="font-semibold text-gray-600">Academic Year:</span>
-                <span className="ml-2 font-bold text-gray-900">2025-2026</span>
+                <span className="ml-2 font-bold text-gray-900">{getAcademicYear(false)}</span>
               </div>
               <div>
                 <span className="font-semibold text-gray-600">Admission No:</span>
@@ -507,48 +477,53 @@ const PDFPreview: React.FC<PDFPreviewProps> = ({ formData }) => {
           type="button"
           variant="outline"
           size="lg"
-          className="bg-white text-gray-600 border-gray-600 hover:bg-gray-50 px-8 sm:px-12 py-3 text-base sm:text-lg font-semibold w-full sm:w-auto"
+          className="px-8 sm:px-12 py-3 text-base font-bold w-full sm:w-auto"
         >
-          <Eye className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />
+          <Eye className="mr-2 h-4 w-4 sm:h-5 sm:w-5 text-primary" />
           Preview PDF
         </Button>
       </DialogTrigger>
-      <DialogContent className="w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] sm:max-w-5xl max-h-[88svh] sm:max-h-[90vh] overflow-y-auto rounded-2xl p-4 sm:p-6">
-        <DialogHeader>
-          <DialogTitle className="flex items-center justify-between">
-            Application Form Preview
-            <div className="flex gap-2">
-              <Button
-                onClick={downloadPDF}
-                disabled={isGeneratingPDF}
-                className="ml-4"
-              >
-                <Download className="mr-2 h-4 w-4" />
-                {isGeneratingPDF ? "Generating..." : "Download & Save PDF"}
-              </Button>
+      <DialogContent className="w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] sm:max-w-5xl max-h-[88svh] sm:max-h-[90vh] overflow-y-auto rounded-[16px] p-4 sm:p-6 bg-surface-container-lowest dark:bg-surface-container-high border-outline-variant">
+        <DialogHeader className="pr-8 pb-3 border-b border-outline-variant">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <DialogTitle className="font-headline text-xl sm:text-2xl font-bold text-on-surface">
+                Application Form Preview
+              </DialogTitle>
+              <DialogDescription className="text-xs sm:text-sm text-on-surface-variant mt-0.5">
+                Review the printable form before downloading or sharing via WhatsApp.
+              </DialogDescription>
             </div>
-          </DialogTitle>
-          <DialogDescription className="sr-only">
-            Preview the application form and download it as a PDF.
-          </DialogDescription>
+            <Button
+              onClick={downloadPDF}
+              disabled={isGeneratingPDF}
+              className="w-full sm:w-auto shrink-0"
+            >
+              <Download className="mr-2 h-4 w-4" />
+              {isGeneratingPDF ? "Generating PDF…" : "Download & Save PDF"}
+            </Button>
+          </div>
         </DialogHeader>
 
-        <div className="mt-4">
+        <div
+          data-printable="true"
+          className="mt-4 rounded-[12px] border border-outline-variant bg-white p-2 sm:p-4 overflow-x-auto"
+        >
           {generateFormContent()}
           {generateDocumentsSection()}
         </div>
 
         {/* WhatsApp Sharing Section */}
         {pdfUrl && (
-          <div className="mt-6 p-4 bg-green-50 border border-green-200 rounded-lg">
-            <h3 className="text-lg font-semibold text-green-800 mb-4 flex items-center">
-              <MessageCircle className="mr-2 h-5 w-5" />
+          <div className="mt-4 p-4 bg-success-container/30 border border-success/30 rounded-[12px]">
+            <h3 className="font-headline text-lg font-bold text-on-surface mb-3 flex items-center gap-2">
+              <MessageCircle className="h-5 w-5 text-success" />
               Share via WhatsApp
             </h3>
-            <div className="flex gap-3 items-end">
+            <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
               <div className="flex-1">
-                <Label htmlFor="whatsapp-number" className="text-sm font-medium">
-                  WhatsApp Number (with country code)
+                <Label htmlFor="whatsapp-number" className="text-xs font-bold text-on-surface">
+                  WhatsApp number (with country code)
                 </Label>
                 <Input
                   id="whatsapp-number"
@@ -556,19 +531,19 @@ const PDFPreview: React.FC<PDFPreviewProps> = ({ formData }) => {
                   value={whatsappNumber}
                   onChange={(e) => setWhatsappNumber(e.target.value)}
                   placeholder="e.g., 919876543210"
-                  className="mt-1"
+                  className="mt-1 font-numeric"
                 />
               </div>
-              <Button
-                onClick={sendViaWhatsApp}
-                className="bg-green-600 hover:bg-green-700 text-white"
-              >
+              <Button onClick={sendViaWhatsApp}>
                 <MessageCircle className="mr-2 h-4 w-4" />
-                Send PDF Link
+                Send PDF link
               </Button>
             </div>
-            <p className="text-xs text-green-600 mt-2">
-              PDF Link: <a href={pdfUrl} target="_blank" rel="noopener noreferrer" className="underline">{pdfUrl}</a>
+            <p className="text-xs text-on-surface-variant mt-2 break-all">
+              PDF link:{' '}
+              <a href={pdfUrl} target="_blank" rel="noopener noreferrer" className="text-primary font-bold underline">
+                {pdfUrl}
+              </a>
             </p>
           </div>
         )}

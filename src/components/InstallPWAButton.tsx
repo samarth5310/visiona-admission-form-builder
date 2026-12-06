@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Download } from 'lucide-react';
 
@@ -28,13 +28,7 @@ const InstallPWAButton = () => {
     // Show the install prompt
     await installPrompt.prompt();
     // Wait for the user to respond to the prompt
-    const { outcome } = await installPrompt.userChoice;
-    // We've used the prompt, and can't use it again, so clear it
-    if (outcome === 'accepted') {
-      console.log('User accepted the A2HS prompt');
-    } else {
-      console.log('User dismissed the A2HS prompt');
-    }
+    await installPrompt.userChoice;
     setInstallPrompt(null);
   };
 

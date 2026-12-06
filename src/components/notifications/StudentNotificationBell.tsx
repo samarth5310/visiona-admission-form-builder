@@ -27,9 +27,9 @@ export function StudentNotificationBell() {
         <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger asChild>
                 <Button variant="ghost" size="icon" className="rounded-full relative">
-                    <Bell className="h-5 w-5 text-gray-600 dark:text-gray-300" />
+                    <Bell className="h-5 w-5 text-on-surface-variant" />
                     {unreadCount > 0 && (
-                        <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full animate-pulse"></span>
+                        <span className="absolute top-2 right-2 w-2 h-2 bg-destructive rounded-full animate-pulse"></span>
                     )}
                 </Button>
             </PopoverTrigger>
@@ -44,22 +44,22 @@ export function StudentNotificationBell() {
                 </div>
                 <ScrollArea className="h-[300px]">
                     {filteredNotifications.length === 0 ? (
-                        <div className="p-4 text-center text-sm text-gray-500">
+                        <div className="p-4 text-center text-sm text-on-surface-variant">
                             No notifications yet.
                         </div>
                     ) : (
-                        <div className="divide-y">
+                        <div className="divide-y divide-outline-variant">
                             {filteredNotifications.map((notification) => (
                                 <div
                                     key={notification.id}
-                                    className={`p-4 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer ${!notification.read ? 'bg-blue-50/50 dark:bg-blue-900/10' : ''}`}
+                                    className={`p-4 hover:bg-surface-container-low transition-colors cursor-pointer ${!notification.read ? 'bg-primary-container/10' : ''}`}
                                     onClick={() => markAsRead(notification.id)}
                                 >
                                     <div className="flex justify-between items-start gap-2">
-                                        <p className="text-sm leading-snug">{notification.message}</p>
-                                        {!notification.read && <div className="h-2 w-2 bg-blue-500 rounded-full flex-shrink-0 mt-1" />}
+                                        <p className="text-sm leading-snug text-on-surface">{notification.message}</p>
+                                        {!notification.read && <div className="h-2 w-2 bg-primary rounded-full flex-shrink-0 mt-1" />}
                                     </div>
-                                    <p className="text-xs text-gray-400 mt-2">
+                                    <p className="text-xs text-on-surface-variant mt-2">
                                         {formatDistanceToNow(new Date(notification.created_at), { addSuffix: true })}
                                     </p>
                                 </div>

@@ -1,20 +1,27 @@
-import React from 'react';
-import { useOutletContext } from 'react-router-dom';
 import MarksManagement from '@/components/MarksManagement';
+import { Card } from '@/components/ui/card';
+import { GraduationCap } from 'lucide-react';
 
 const Marks = () => {
-  const { isDarkMode } = useOutletContext<{ isDarkMode: boolean }>();
-
   return (
-    <div className={`min-h-screen ${isDarkMode ? 'bg-gray-900 text-white' : 'bg-gradient-to-br from-blue-50 via-white to-purple-50 text-gray-900'}`}>
-      <div className="w-full">
-        {/* Main Content */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className={`${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-white/70 border-gray-200/50'} backdrop-blur-sm rounded-2xl shadow-xl border overflow-hidden`}>
-            <MarksManagement />
+    <div className="space-y-5 animate-in">
+      <Card className="p-5 sm:p-6">
+        <div className="flex items-center gap-4">
+          <div className="p-3 rounded-[12px] bg-tertiary-container/15 text-tertiary">
+            <GraduationCap className="h-6 w-6" />
+          </div>
+          <div>
+            <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface">
+              Marks Management
+            </h1>
+            <p className="text-sm text-on-surface-variant">
+              Record and review individual or batch test results
+            </p>
           </div>
         </div>
-      </div>
+      </Card>
+
+      <MarksManagement />
     </div>
   );
 };

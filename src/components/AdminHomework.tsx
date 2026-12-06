@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -58,11 +59,37 @@ const AdminHomework = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: homeworkPayload, refetch: refetchHomeworkData } = useQuery({
+    queryKey: ['admin-homework-data'],
+    queryFn: async () => {
+      const [hwRes, studentsRes] = await Promise.all([
+        supabase.from('homework').select('*').order('created_at', { ascending: false }),
+        supabase.from('applications').select('id, full_name, class').order('full_name'),
+      ]);
+
+      if (hwRes.error) throw hwRes.error;
+      if (studentsRes.error) throw studentsRes.error;
+
+      const studentsList = studentsRes.data || [];
+      const uniqueClasses = [...new Set(studentsList.map((s) => s.class))].sort();
+
+      return {
+        homework: hwRes.data || [],
+        students: studentsList,
+        classes: uniqueClasses,
+      };
+    },
+  });
 
   useEffect(() => {
-    fetchHomework();
-    fetchStudentsAndClasses();
-  }, []);
+    if (homeworkPayload) {
+      setHomework(homeworkPayload.homework);
+      setStudents(homeworkPayload.students);
+      setClasses(homeworkPayload.classes);
+    }
+  }, [homeworkPayload]);
 
   useEffect(() => {
     if (formData.assignment_type === 'individual' && formData.assigned_to_class) {
@@ -71,47 +98,9 @@ const AdminHomework = () => {
     }
   }, [formData.assigned_to_class, formData.assignment_type, students]);
 
-  const fetchStudentsAndClasses = async () => {
-    try {
-      const { data: studentsData, error } = await supabase
-        .from('applications')
-        .select('id, full_name, class')
-        .order('full_name');
-
-      if (error) throw error;
-
-      setStudents(studentsData || []);
-
-      // Extract unique classes
-      const uniqueClasses = [...new Set(studentsData?.map(s => s.class) || [])];
-      setClasses(uniqueClasses.sort());
-    } catch (error) {
-      console.error('Error fetching students and classes:', error);
-      toast({
-        title: "Error",
-        description: "Failed to fetch students and classes",
-        variant: "destructive",
-      });
-    }
-  };
-
   const fetchHomework = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('homework')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-      setHomework(data || []);
-    } catch (error) {
-      console.error('Error fetching homework:', error);
-      toast({
-        title: "Error",
-        description: "Failed to fetch homework assignments",
-        variant: "destructive",
-      });
-    }
+    await queryClient.invalidateQueries({ queryKey: ['admin-homework-data'] });
+    await refetchHomeworkData();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -396,7 +385,7 @@ const AdminHomework = () => {
                     {formData.assigned_to_class && (
                       <div className="space-y-2">
                         <Label className="text-sm font-medium">Select Students *</Label>
-                        <div className="max-h-40 overflow-y-auto border rounded-md p-3 space-y-2 bg-gray-50 dark:bg-gray-800 dark:border-gray-700">
+                        <div className="max-h-40 overflow-y-auto border border-outline-variant rounded-xl p-3 space-y-2 bg-surface-container-low">
                           {filteredStudents.map((student) => (
                             <div key={student.id} className="flex items-center space-x-2">
                               <Checkbox
@@ -416,7 +405,7 @@ const AdminHomework = () => {
                                   }
                                 }}
                               />
-                              <Label htmlFor={student.id} className="text-sm flex-1 cursor-pointer text-gray-900 dark:text-gray-100">
+                              <Label htmlFor={student.id} className="text-sm flex-1 cursor-pointer text-on-surface">
                                 {student.full_name}
                               </Label>
                             </div>
@@ -468,25 +457,25 @@ const AdminHomework = () => {
               <div className="space-y-4">
                 {homework.length === 0 ? (
                   <div className="text-center py-8 sm:py-12">
-                    <BookOpen className="h-12 w-12 sm:h-16 sm:w-16 text-gray-300 mx-auto mb-4" />
-                    <p className="text-gray-500 text-lg">No homework assignments found</p>
-                    <p className="text-gray-400 text-sm mt-2">Create your first assignment using the form above</p>
+                    <BookOpen className="h-12 w-12 sm:h-16 sm:w-16 text-on-surface-variant/40 mx-auto mb-4" />
+                    <p className="text-on-surface-variant text-lg">No homework assignments found</p>
+                    <p className="text-on-surface-variant/75 text-sm mt-2">Create your first assignment using the form above</p>
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-4">
                     {homework.map((item) => (
-                      <Card key={item.id} className="border border-gray-200 hover:border-gray-300 transition-colors">
+                      <Card key={item.id} className="border border-outline-variant hover:border-primary transition-colors">
                         <CardContent className="p-4 sm:p-6">
                           <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
                             <div className="flex-1 space-y-2">
-                              <h3 className="font-semibold text-base sm:text-lg text-gray-900 break-words">{item.title}</h3>
-                              <p className="text-sm text-gray-600">
+                              <h3 className="font-semibold text-base sm:text-lg text-on-surface break-words">{item.title}</h3>
+                              <p className="text-sm text-on-surface-variant">
                                 <span className="font-medium">Subject:</span> {item.subject}
                               </p>
                               {item.description && (
-                                <p className="text-sm text-gray-700 break-words">{item.description}</p>
+                                <p className="text-sm text-on-surface-variant break-words">{item.description}</p>
                               )}
-                              <div className="space-y-1 text-xs text-gray-500">
+                              <div className="space-y-1 text-xs text-on-surface-variant">
                                 <p>
                                   <span className="font-medium">Assigned to:</span>{' '}
                                   {item.assigned_to_class || `Students: ${getStudentNames(item.assigned_to_students || [])}`}

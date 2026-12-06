@@ -17,6 +17,7 @@ export default defineConfig(({ mode }) => ({
     componentTagger(),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: false,
       includeAssets: ['/logo.png'],
       manifest: {
         name: 'Visiona Education Academy',

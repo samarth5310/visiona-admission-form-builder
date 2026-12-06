@@ -1,12 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
-import { Calendar, DollarSign, Receipt, History, X, Trash2, Plus } from 'lucide-react';
+import { DollarSign, Receipt, History, Trash2, Plus } from 'lucide-react';
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import PaymentForm from './PaymentForm';
@@ -152,8 +151,8 @@ const FeeDetailsModal = ({ student, isOpen, onClose, onUpdate }: FeeDetailsModal
       }
 
       // Add payment record
-      const { error: paymentError } = await (supabase
-        .from('fee_payments') as any)
+      const { error: paymentError } = await supabase
+        .from('fee_payments')
         .insert({
           student_fees_id: student.fee_id,
           payment_amount: remainingAmount,
@@ -199,16 +198,16 @@ const FeeDetailsModal = ({ student, isOpen, onClose, onUpdate }: FeeDetailsModal
 
   const getStatusBadge = (status: string) => {
     const statusConfig = {
-      not_set: { label: 'Not Set', className: 'bg-gray-200 text-gray-800' },
-      pending: { label: 'Pending', className: 'bg-red-100 text-red-800' },
-      partial: { label: 'Partial', className: 'bg-yellow-100 text-yellow-800' },
-      paid: { label: 'Paid', className: 'bg-green-100 text-green-800' }
+      not_set: { label: 'Not Set', variant: 'outline' as const },
+      pending: { label: 'Pending', variant: 'destructive' as const },
+      partial: { label: 'Partial', variant: 'warning' as const },
+      paid: { label: 'Paid', variant: 'success' as const }
     };
 
     const config = statusConfig[status as keyof typeof statusConfig] || statusConfig.not_set;
 
     return (
-      <Badge className={config.className}>
+      <Badge variant={config.variant}>
         {config.label}
       </Badge>
     );
@@ -227,9 +226,9 @@ const FeeDetailsModal = ({ student, isOpen, onClose, onUpdate }: FeeDetailsModal
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] sm:max-w-6xl max-h-[88svh] sm:max-h-[90vh] flex flex-col p-0 sm:p-6 rounded-2xl border border-white/10 overflow-hidden bg-white dark:bg-[#0B1121] [&>button]:top-4">
+      <DialogContent className="w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] sm:max-w-6xl max-h-[88svh] sm:max-h-[90vh] flex flex-col p-0 sm:p-6 rounded-[16px] border border-outline-variant overflow-hidden [&>button]:top-4">
         <DialogHeader className="px-6 pt-6 sm:p-0">
-          <DialogTitle>Fee Management - {student.full_name}</DialogTitle>
+          <DialogTitle className="font-headline text-2xl">Fee Management — {student.full_name}</DialogTitle>
           <DialogDescription className="sr-only">
             Manage fees and view payment history for {student.full_name}
           </DialogDescription>
@@ -247,20 +246,20 @@ const FeeDetailsModal = ({ student, isOpen, onClose, onUpdate }: FeeDetailsModal
             <CardContent>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                 <div>
-                  <span className="text-gray-600">Name:</span>
-                  <p className="font-medium">{student.full_name}</p>
+                  <span className="text-on-surface-variant text-xs font-bold uppercase tracking-wider">Name</span>
+                  <p className="font-bold text-on-surface mt-0.5">{student.full_name}</p>
                 </div>
                 <div>
-                  <span className="text-gray-600">Class:</span>
-                  <p className="font-medium">{student.class}</p>
+                  <span className="text-on-surface-variant text-xs font-bold uppercase tracking-wider">Class</span>
+                  <p className="font-bold text-on-surface mt-0.5">{student.class}</p>
                 </div>
                 <div>
-                  <span className="text-gray-600">Phone:</span>
-                  <p className="font-medium">{student.contact_number}</p>
+                  <span className="text-on-surface-variant text-xs font-bold uppercase tracking-wider">Phone</span>
+                  <p className="font-numeric font-bold text-on-surface mt-0.5">{student.contact_number}</p>
                 </div>
                 <div>
-                  <span className="text-gray-600">Applied:</span>
-                  <p className="font-medium">
+                  <span className="text-on-surface-variant text-xs font-bold uppercase tracking-wider">Applied</span>
+                  <p className="font-numeric font-bold text-on-surface mt-0.5">
                     {new Date(student.created_at).toLocaleDateString('en-IN')}
                   </p>
                 </div>
@@ -272,27 +271,27 @@ const FeeDetailsModal = ({ student, isOpen, onClose, onUpdate }: FeeDetailsModal
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <DollarSign className="h-5 w-5" />
+                <DollarSign className="h-5 w-5 text-primary" />
                 Current Fee Status
               </CardTitle>
             </CardHeader>
             <CardContent className="p-4 sm:p-6">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 text-center">
-                <div className="p-4 bg-blue-50 rounded-lg">
-                  <p className="text-sm text-gray-600">Total Fees</p>
-                  <p className="text-xl font-bold text-blue-600">
+                <div className="p-4 rounded-[10px] border border-tertiary/25 bg-tertiary-container/15">
+                  <p className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Total Fees</p>
+                  <p className="font-numeric text-2xl font-bold text-tertiary mt-1">
                     {formatCurrency(student.total_fees)}
                   </p>
                 </div>
-                <div className="p-4 bg-green-50 rounded-lg">
-                  <p className="text-sm text-gray-600">Paid Amount</p>
-                  <p className="text-xl font-bold text-green-600">
+                <div className="p-4 rounded-[10px] border border-success/25 bg-success-container/30">
+                  <p className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Paid Amount</p>
+                  <p className="font-numeric text-2xl font-bold text-success mt-1">
                     {formatCurrency(student.paid_amount)}
                   </p>
                 </div>
-                <div className="p-4 bg-red-50 rounded-lg">
-                  <p className="text-sm text-gray-600">Pending Balance</p>
-                  <p className="text-xl font-bold text-red-600">
+                <div className="p-4 rounded-[10px] border border-destructive/25 bg-destructive-container/30">
+                  <p className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Pending Balance</p>
+                  <p className="font-numeric text-2xl font-bold text-destructive mt-1">
                     {formatCurrency(Math.max(0, student.total_fees - student.paid_amount))}
                   </p>
                 </div>
@@ -301,11 +300,11 @@ const FeeDetailsModal = ({ student, isOpen, onClose, onUpdate }: FeeDetailsModal
           </Card>
 
           {/* Fee Setup Form - Granular Breakdown */}
-          <Card className="border-0 shadow-sm overflow-hidden">
-            <CardHeader className="bg-gray-50 dark:bg-gray-800/50">
+          <Card className="overflow-hidden">
+            <CardHeader className="bg-surface-container-low border-b border-outline-variant">
               <CardTitle className="flex items-center justify-between text-lg">
                 <div className="flex items-center gap-2">
-                  <div className="p-2 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 rounded-lg">
+                  <div className="p-2 bg-primary-container/15 text-primary rounded-[8px]">
                     <Plus className="h-4 w-4" />
                   </div>
                   Fee Breakdown
@@ -315,11 +314,11 @@ const FeeDetailsModal = ({ student, isOpen, onClose, onUpdate }: FeeDetailsModal
                 </Button>
               </CardTitle>
             </CardHeader>
-            <CardContent className="p-6 space-y-4">
+            <CardContent className="p-5 sm:p-6 space-y-4">
               {feeBreakdown.map((item, index) => (
-                <div key={index} className="flex flex-col sm:flex-row gap-3 items-end sm:items-center bg-gray-50/50 dark:bg-gray-800/20 p-4 rounded-xl border border-gray-100 dark:border-gray-800">
+                <div key={index} className="flex flex-col sm:flex-row gap-3 items-end sm:items-center bg-surface-container-low p-4 rounded-[10px] border border-outline-variant">
                   <div className="flex-1 w-full space-y-1">
-                    <Label className="text-[10px] uppercase font-bold text-gray-400">Description</Label>
+                    <Label className="text-[11px] uppercase font-bold text-on-surface-variant">Description</Label>
                     <Input
                       placeholder="e.g. Tuition Fee"
                       value={item.name}
@@ -327,34 +326,42 @@ const FeeDetailsModal = ({ student, isOpen, onClose, onUpdate }: FeeDetailsModal
                     />
                   </div>
                   <div className="w-full sm:w-40 space-y-1">
-                    <Label className="text-[10px] uppercase font-bold text-gray-400">Amount</Label>
+                    <Label className="text-[11px] uppercase font-bold text-on-surface-variant">Amount</Label>
                     <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">₹</span>
+                      <span className="font-numeric absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant">₹</span>
                       <Input
                         type="number"
-                        className="pl-7"
+                        className="pl-7 font-numeric"
                         value={item.amount}
                         onChange={e => updateFeeItem(index, 'amount', Number(e.target.value))}
                       />
                     </div>
                   </div>
-                  <Button variant="ghost" size="icon" onClick={() => removeFeeItem(index)} className="text-rose-500 hover:text-rose-600 hover:bg-rose-50 grow-0 shrink-0">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => removeFeeItem(index)}
+                    aria-label="Remove fee item"
+                    className="text-destructive hover:bg-destructive-container hover:text-destructive-on-container shrink-0"
+                  >
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
               ))}
 
-              <div className="mt-6 p-5 sm:p-7 bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 dark:from-emerald-950 dark:via-[#0B1121] dark:to-teal-950 text-white rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col sm:flex-row justify-between items-center gap-6 border border-white/5">
+              <div className="mt-4 p-5 sm:p-6 bg-primary-container text-primary-on-container rounded-[12px] border border-primary/30 flex flex-col sm:flex-row justify-between items-center gap-4">
                 <div className="text-center sm:text-left">
-                  <p className="text-gray-400 text-[10px] font-bold uppercase tracking-[0.2em] mb-1">Aggregate Total</p>
-                  <h2 className="text-3xl sm:text-4xl font-black tracking-tight">{formatCurrency(calculateGrandTotal())}</h2>
+                  <p className="text-primary-on-container/80 text-xs font-bold uppercase tracking-wider mb-1">Aggregate Total</p>
+                  <h2 className="font-numeric text-3xl sm:text-4xl font-bold text-white">{formatCurrency(calculateGrandTotal())}</h2>
                 </div>
                 <Button
                   onClick={handleSaveFeeStructure}
                   disabled={loading}
-                  className="w-full sm:w-auto px-10 h-14 bg-emerald-500 hover:bg-emerald-400 text-white font-black rounded-2xl shadow-[0_8px_30px_-4px_rgba(16,185,129,0.3)] transition-all active:scale-95"
+                  variant="secondary"
+                  size="lg"
+                  className="w-full sm:w-auto px-8 h-11"
                 >
-                  {loading ? 'Processing...' : 'Sync Structure'}
+                  {loading ? 'Saving…' : 'Sync fee structure'}
                 </Button>
               </div>
             </CardContent>

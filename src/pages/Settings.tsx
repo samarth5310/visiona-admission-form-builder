@@ -1,0 +1,229 @@
+import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Badge } from '@/components/ui/badge';
+import { Settings as SettingsIcon, Save, Building2, Smartphone, Calendar, Cloud } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
+import { ACADEMY_CONFIG, getAcademicYear } from '@/config/academy';
+import BrandLoader from '@/components/BrandLoader';
+
+const Settings = () => {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const [merchantName, setMerchantName] = useState<string>(ACADEMY_CONFIG.name);
+  const [upiId, setUpiId] = useState<string>('');
+  const [phone, setPhone] = useState<string>(ACADEMY_CONFIG.primaryPhone);
+  const [address, setAddress] = useState<string>(ACADEMY_CONFIG.addressFull);
+  const [saving, setSaving] = useState(false);
+
+  const { data: settingsRow, isLoading } = useQuery({
+    queryKey: ['institution-settings'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('institution_settings')
+        .select('*')
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  useEffect(() => {
+    if (settingsRow) {
+      setMerchantName(settingsRow.merchant_name || ACADEMY_CONFIG.name);
+      setUpiId(settingsRow.upi_id || '');
+      setPhone(settingsRow.phone || ACADEMY_CONFIG.primaryPhone);
+      setAddress(settingsRow.address || ACADEMY_CONFIG.addressFull);
+    }
+  }, [settingsRow]);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!merchantName.trim() || !upiId.trim()) {
+      toast({
+        title: 'Missing Required Fields',
+        description: 'Institution name and UPI ID are required.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const payload = {
+        merchant_name: merchantName.trim(),
+        upi_id: upiId.trim(),
+        phone: phone.trim() || null,
+        address: address.trim() || null,
+        updated_at: new Date().toISOString(),
+      };
+
+      if (settingsRow?.id) {
+        const { error } = await supabase
+          .from('institution_settings')
+          .update(payload)
+          .eq('id', settingsRow.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from('institution_settings')
+          .insert([payload]);
+        if (error) throw error;
+      }
+
+      await queryClient.invalidateQueries({ queryKey: ['institution-settings'] });
+      toast({
+        title: 'Settings Saved',
+        description: 'Institution profile and UPI configuration updated successfully.',
+      });
+    } catch (error) {
+      toast({
+        title: 'Failed to Save Settings',
+        description: error instanceof Error ? error.message : 'Please check permissions and try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (isLoading) {
+    return <BrandLoader size="md" label="Loading academy settings…" />;
+  }
+
+  return (
+    <div className="space-y-5 animate-in">
+      <Card className="p-5 sm:p-6">
+        <div className="flex items-center gap-4">
+          <div className="p-3 rounded-[12px] bg-tertiary-container/15 text-tertiary">
+            <SettingsIcon className="h-6 w-6" />
+          </div>
+          <div>
+            <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface">
+              Institution Settings
+            </h1>
+            <p className="text-sm text-on-surface-variant">
+              Configure campus details, receipt headers, and UPI merchant credentials
+            </p>
+          </div>
+        </div>
+      </Card>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <Card className="lg:col-span-2">
+          <CardHeader className="border-b border-outline-variant bg-surface-container-low">
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <Building2 className="h-5 w-5 text-primary" />
+              Academy Profile & Payment Details
+            </CardTitle>
+            <CardDescription>
+              Used on student fee payment sheets, official A5 PDF receipts, and admission headers.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="p-5 sm:p-6">
+            <form onSubmit={handleSave} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="merchantName">Institution / Merchant Name *</Label>
+                  <Input
+                    id="merchantName"
+                    value={merchantName}
+                    onChange={(e) => setMerchantName(e.target.value)}
+                    placeholder="Visiona Education Academy"
+                    required
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="upiId">Merchant UPI ID *</Label>
+                  <div className="relative">
+                    <Smartphone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-on-surface-variant" />
+                    <Input
+                      id="upiId"
+                      value={upiId}
+                      onChange={(e) => setUpiId(e.target.value)}
+                      placeholder="merchant@upi"
+                      className="pl-9 font-numeric"
+                      required
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="phone">Contact Phone</Label>
+                <Input
+                  id="phone"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+91 73494 20496"
+                  className="font-numeric"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="address">Campus Address</Label>
+                <Textarea
+                  id="address"
+                  rows={3}
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="21st Cross, Vidyagiri, Bagalkot, Karnataka"
+                />
+              </div>
+
+              <div className="pt-2 flex justify-end">
+                <Button type="submit" disabled={saving} className="gap-2 w-full sm:w-auto">
+                  <Save className="h-4 w-4" />
+                  {saving ? 'Saving changes…' : 'Save Settings'}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+
+        <div className="space-y-4">
+          <Card className="p-5">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                Active Academic Year
+              </span>
+              <Calendar className="h-4 w-4 text-primary" />
+            </div>
+            <p className="font-numeric text-2xl font-bold text-on-surface">
+              {getAcademicYear(false)}
+            </p>
+            <p className="text-xs text-on-surface-variant mt-1">
+              Calculated automatically on the April–March academic cycle.
+            </p>
+          </Card>
+
+          <Card className="p-5">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                Object Storage
+              </span>
+              <Cloud className="h-4 w-4 text-primary" />
+            </div>
+            <div className="flex items-center gap-2 mb-1">
+              <p className="font-bold text-base text-on-surface">Cloudflare R2</p>
+              <Badge variant="success" className="text-[10px]">Active</Badge>
+            </div>
+            <p className="font-numeric text-xs text-on-surface-variant">
+              Bucket: visiona-documents
+            </p>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Settings;

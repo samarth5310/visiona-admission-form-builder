@@ -1,10 +1,10 @@
 
-import React from 'react';
 import jsPDF from 'jspdf';
 import { Button } from "@/components/ui/button";
 import { Receipt } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { ACADEMY_CONFIG } from "@/config/academy";
 
 interface Student {
     id: string;
@@ -30,33 +30,52 @@ interface ReceiptGeneratorProps {
 const ReceiptGenerator = ({ student, disabled }: ReceiptGeneratorProps) => {
     const { toast } = useToast();
 
-    const generateReceiptNumber = () => {
-        const date = new Date();
-        const year = date.getFullYear();
-        const random = Math.floor(1000 + Math.random() * 9000);
-        return `RCP/${year}/${random}`;
+    const loadLogoDataUrl = async (): Promise<string | null> => {
+        try {
+            const response = await fetch('/logo.png');
+            if (!response.ok) return null;
+            const blob = await response.blob();
+            return await new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+                reader.onerror = () => resolve(null);
+                reader.readAsDataURL(blob);
+            });
+        } catch {
+            return null;
+        }
+    };
+
+    const generateReceiptNumber = (paymentId?: string) => {
+        const year = new Date().getFullYear();
+        const suffixSource = paymentId || student.fee_id || student.id;
+        const cleanSuffix = suffixSource.replace(/[^a-zA-Z0-9]/g, '').slice(-6).toUpperCase();
+        return `RCP/${year}/${cleanSuffix}`;
     };
 
     const generatePDF = async () => {
         try {
-            const receiptNo = generateReceiptNumber();
             const currentDate = new Date().toLocaleDateString('en-IN');
 
-            // Fetch Institution Settings
-            const { data: settings } = await supabase.from('institution_settings').select('*').maybeSingle();
-            const academyName = settings?.merchant_name || 'VISIONA ACADEMY';
-            const address = settings?.address || 'Your Institution Address Here';
-            const phone = settings?.phone || student.contact_number;
+            // Fetch Institution Settings & Logo in parallel
+            const [{ data: settings }, { data: lastPayment }, logoDataUrl] = await Promise.all([
+                supabase.from('institution_settings').select('*').maybeSingle(),
+                supabase
+                    .from('fee_payments')
+                    .select('id, payment_method')
+                    .eq('student_fees_id', student.fee_id || student.id)
+                    .eq('verification_status', 'verified')
+                    .order('created_at', { ascending: false })
+                    .limit(1)
+                    .maybeSingle(),
+                loadLogoDataUrl(),
+            ]);
 
-            // Fetch last payment method
-            const { data: lastPayment } = await supabase
-                .from('fee_payments')
-                .select('payment_method')
-                .eq('student_fees_id', student.id)
-                .order('created_at', { ascending: false })
-                .limit(1)
-                .maybeSingle();
-
+            const academyName = settings?.merchant_name || ACADEMY_CONFIG.name;
+            const address = settings?.address || ACADEMY_CONFIG.addressFull;
+            const phone = settings?.phone || ACADEMY_CONFIG.primaryPhone;
+            const email = ACADEMY_CONFIG.email;
+            const receiptNo = generateReceiptNumber(lastPayment?.id);
             const paymentMethod = lastPayment?.payment_method || 'N/A';
 
             const doc = new jsPDF({
@@ -76,16 +95,21 @@ const ReceiptGenerator = ({ student, disabled }: ReceiptGeneratorProps) => {
             doc.setFillColor(248, 250, 252);
             doc.rect(7.5, 7.5, 195, 30, 'F');
 
+            if (logoDataUrl) {
+                doc.addImage(logoDataUrl, 'PNG', 12, 11, 22, 22);
+            }
+            const headerTextX = logoDataUrl ? 39 : 15;
+
             doc.setTextColor(15, 23, 42);
             doc.setFont('helvetica', 'bold');
-            doc.setFontSize(24);
-            doc.text(academyName.toUpperCase(), 15, 22);
+            doc.setFontSize(20);
+            doc.text(academyName.toUpperCase(), headerTextX, 21);
 
             doc.setFontSize(9);
             doc.setFont('helvetica', 'normal');
             doc.setTextColor(100, 116, 139);
-            doc.text(address, 15, 28);
-            doc.text(`Contact: ${phone} | Email: info@visiona.com`, 15, 33);
+            doc.text(address, headerTextX, 27);
+            doc.text(`Contact: ${phone} | Email: ${email}`, headerTextX, 32.5);
 
             doc.setDrawColor(226, 232, 240);
             doc.line(7.5, 37.5, 202.5, 37.5);
@@ -193,7 +217,7 @@ const ReceiptGenerator = ({ student, disabled }: ReceiptGeneratorProps) => {
             variant="outline"
             onClick={generatePDF}
             disabled={disabled || student.total_fees <= 0}
-            className="flex items-center gap-2 hover:bg-emerald-50 hover:text-emerald-600 transition-colors"
+            className="flex items-center gap-2 hover:bg-primary/10 hover:text-primary transition-colors"
         >
             <Receipt className="h-4 w-4" />
             Print Receipt

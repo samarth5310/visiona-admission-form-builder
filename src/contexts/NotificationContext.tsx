@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { useToast } from '@/components/ui/use-toast';
+import { useToast } from '@/hooks/use-toast';
 import { safeStorage } from '@/utils/safeStorage';
 
 export type Notification = {
@@ -56,7 +56,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
                 // 2. Fetch latest from DB (last 7 days)
                 const sevenDaysAgoISO = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
                 const { data: dbNotifications, error } = await supabase
-                    .from('notifications' as any)
+                    .from('notifications')
                     .select('*')
                     .gt('created_at', sevenDaysAgoISO)
                     .order('created_at', { ascending: false });
@@ -105,7 +105,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
                     {
                         event: 'INSERT',
                         schema: 'public',
-                        table: 'notifications' as any,
+                        table: 'notifications',
                     },
                     (payload) => {
                         if (!mounted) return;
@@ -148,7 +148,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     const sendNotification = async (message: string, filterType: 'all' | 'class' | 'student', filterValue?: string) => {
         try {
             const { error } = await supabase
-                .from('notifications' as any)
+                .from('notifications')
                 .insert({
                     message,
                     filter_type: filterType,
@@ -175,7 +175,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     const deleteNotification = async (id: string) => {
         try {
             const { error } = await supabase
-                .from('notifications' as any)
+                .from('notifications')
                 .delete()
                 .eq('id', id);
 

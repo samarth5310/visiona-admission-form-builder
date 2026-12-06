@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { TrendingUp, Users, CreditCard, IndianRupee, Settings, Plus, Sparkles } from 'lucide-react';
+import { TrendingUp, Users, CreditCard, IndianRupee, Settings, Sparkles } from 'lucide-react';
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import DashboardWhatsAppIntegration from './DashboardWhatsAppIntegration';
@@ -33,70 +34,41 @@ const FeesDashboard = () => {
     collectionRate: 0
   });
   const [recentPayments, setRecentPayments] = useState<RecentPayment[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [pendingVerifications, setPendingVerifications] = useState(0);
   const [settings, setSettings] = useState({ upi_id: '', merchant_name: '', address: '', phone: '' });
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [pendingVerifications, setPendingVerifications] = useState(0);
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
-  useEffect(() => {
-    fetchDashboardData();
-    fetchSettings();
-  }, []);
+  const { data: dashboardData, isLoading: loading } = useQuery({
+    queryKey: ['fees-dashboard'],
+    queryFn: async () => {
+      const [studentsRes, paymentsRes, pendingRes, settingsRes] = await Promise.all([
+        supabase
+          .from('applications')
+          .select('id, student_fees (total_fees, paid_amount, pending_amount)'),
+        supabase
+          .from('fee_payments')
+          .select('id, payment_amount, payment_date, payment_method, student_fees (applications (full_name))')
+          .eq('verification_status', 'verified')
+          .order('created_at', { ascending: false })
+          .limit(5),
+        supabase
+          .from('fee_payments')
+          .select('id', { count: 'exact', head: true })
+          .eq('verification_status', 'pending_verification'),
+        supabase.from('institution_settings').select('*').maybeSingle(),
+      ]);
 
-  const fetchSettings = async () => {
-    const { data, error } = await supabase.from('institution_settings').select('*').maybeSingle();
-    if (error) {
-      console.error('Error fetching institution settings:', error);
-      return;
-    }
-    if (data) setSettings({
-      upi_id: data.upi_id,
-      merchant_name: data.merchant_name,
-      address: data.address || '',
-      phone: data.phone || ''
-    });
-  };
+      if (studentsRes.error) throw studentsRes.error;
+      if (paymentsRes.error) throw paymentsRes.error;
 
-  const saveSettings = async () => {
-    try {
-      const { error } = await supabase.from('institution_settings').upsert({
-        id: (await supabase.from('institution_settings').select('id').maybeSingle()).data?.id || undefined,
-        upi_id: settings.upi_id,
-        merchant_name: settings.merchant_name,
-        address: settings.address,
-        phone: settings.phone
-      });
-      if (error) throw error;
-      toast({ title: "Settings Saved", description: "Institution payment settings updated." });
-      setIsSettingsOpen(false);
-    } catch (e: any) {
-      toast({ title: "Error", description: e.message, variant: "destructive" });
-    }
-  };
-
-  const fetchDashboardData = async () => {
-    try {
-      setLoading(true);
-      const { data: studentsData, error: studentsError } = await supabase
-        .from('applications')
-        .select(`
-          id,
-          student_fees (
-            total_fees,
-            paid_amount,
-            pending_amount
-          )
-        `);
-
-      if (studentsError) throw studentsError;
-
-      const totalStudents = studentsData.length;
+      const studentsData = studentsRes.data || [];
       let totalFeesCollected = 0;
       let pendingAmount = 0;
       let totalFees = 0;
 
-      studentsData.forEach(student => {
+      studentsData.forEach((student) => {
         const fees = Array.isArray(student.student_fees) ? student.student_fees[0] : student.student_fees;
         if (fees) {
           const studentTotalFees = Number(fees.total_fees || 0);
@@ -109,47 +81,64 @@ const FeesDashboard = () => {
         }
       });
 
-      setMetrics({
-        totalStudents,
+      const computedMetrics: DashboardMetrics = {
+        totalStudents: studentsData.length,
         totalFeesCollected,
         pendingAmount,
-        collectionRate: totalFees > 0 ? Math.round((totalFeesCollected / totalFees) * 100) : 0
-      });
+        collectionRate: totalFees > 0 ? Math.round((totalFeesCollected / totalFees) * 100) : 0,
+      };
 
-      const { data: paymentsData, error: paymentsError } = await supabase
-        .from('fee_payments')
-        .select(`
-          id,
-          payment_amount,
-          payment_date,
-          payment_method,
-          student_fees (applications (full_name))
-        `)
-        .eq('verification_status', 'verified')
-        .order('created_at', { ascending: false })
-        .limit(5);
-
-      if (paymentsError) throw paymentsError;
-
-      setRecentPayments(paymentsData.map(p => ({
+      const mappedPayments: RecentPayment[] = (paymentsRes.data || []).map((p) => ({
         id: p.id,
         student_name: p.student_fees?.applications?.full_name || 'Unknown',
         payment_amount: p.payment_amount,
         payment_date: p.payment_date,
-        payment_method: p.payment_method
-      })));
+        payment_method: p.payment_method,
+      }));
 
-      const { count } = await (supabase
-        .from('fee_payments') as any)
-        .select('id', { count: 'exact', head: true })
-        .eq('verification_status', 'pending_verification');
+      return {
+        metrics: computedMetrics,
+        recentPayments: mappedPayments,
+        pendingVerifications: pendingRes.count || 0,
+        settings: settingsRes.data
+          ? {
+              upi_id: settingsRes.data.upi_id,
+              merchant_name: settingsRes.data.merchant_name,
+              address: settingsRes.data.address || '',
+              phone: settingsRes.data.phone || '',
+            }
+          : null,
+      };
+    },
+  });
 
-      setPendingVerifications(count || 0);
+  useEffect(() => {
+    if (dashboardData) {
+      setMetrics(dashboardData.metrics);
+      setRecentPayments(dashboardData.recentPayments);
+      setPendingVerifications(dashboardData.pendingVerifications);
+      if (dashboardData.settings) {
+        setSettings(dashboardData.settings);
+      }
+    }
+  }, [dashboardData]);
 
-    } catch (error) {
-      console.error('Error fetching dashboard data:', error);
-    } finally {
-      setLoading(false);
+  const saveSettings = async () => {
+    try {
+      const existing = await supabase.from('institution_settings').select('id').maybeSingle();
+      const { error } = await supabase.from('institution_settings').upsert({
+        id: existing.data?.id || undefined,
+        upi_id: settings.upi_id,
+        merchant_name: settings.merchant_name,
+        address: settings.address,
+        phone: settings.phone
+      });
+      if (error) throw error;
+      toast({ title: "Settings Saved", description: "Institution payment settings updated." });
+      setIsSettingsOpen(false);
+      void queryClient.invalidateQueries({ queryKey: ['fees-dashboard'] });
+    } catch (e: any) {
+      toast({ title: "Error", description: e.message, variant: "destructive" });
     }
   };
 
@@ -161,19 +150,19 @@ const FeesDashboard = () => {
     }).format(amount);
   };
 
-  if (loading) return <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6"><div className="h-32 bg-gray-100 animate-pulse rounded-xl col-span-full"></div></div>;
+  if (loading) return <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6"><div className="h-28 bg-surface-container-high animate-pulse rounded-[12px] col-span-full"></div></div>;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-black text-gray-900 dark:text-white flex items-center gap-2">
-            <Sparkles className="h-6 w-6 text-emerald-500" />
+          <h2 className="font-headline text-2xl font-bold text-on-surface flex items-center gap-2">
+            <Sparkles className="h-5 w-5 text-primary" />
             Fees Ecosystem
-          </h1>
-          <p className="text-gray-500 text-sm">Real-time financial intelligence</p>
+          </h2>
+          <p className="text-on-surface-variant text-sm">Real-time collection summary and verification queue</p>
           {pendingVerifications > 0 && (
-            <p className="text-amber-600 dark:text-amber-400 text-xs font-semibold mt-1">
+            <p className="text-warning text-xs font-bold mt-1">
               {pendingVerifications} payment{pendingVerifications > 1 ? 's' : ''} awaiting office verification
             </p>
           )}
@@ -182,19 +171,15 @@ const FeesDashboard = () => {
         <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap justify-end w-full sm:w-auto">
           <Dialog open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
             <DialogTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                className="gap-2 border-emerald-200 bg-transparent text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:border-emerald-700 dark:text-emerald-300 dark:hover:bg-emerald-900/30 dark:hover:text-emerald-200"
-              >
-                <Settings className="h-4 w-4" /> Institutions Settings
+              <Button variant="outline" size="sm" className="gap-2">
+                <Settings className="h-4 w-4 text-primary" /> Institution settings
               </Button>
             </DialogTrigger>
-            <DialogContent className="w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] sm:max-w-lg max-h-[88svh] overflow-y-auto rounded-2xl p-4 sm:p-6">
+            <DialogContent className="w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] sm:max-w-lg max-h-[88svh] overflow-y-auto rounded-[16px] p-5 sm:p-6 bg-surface-container-lowest dark:bg-surface-container-high border border-outline-variant">
               <DialogHeader>
-                <DialogTitle>Institution Payment Settings</DialogTitle>
-                <DialogDescription>
-                  Configure your academy's UPI ID and Merchant name for student payments.
+                <DialogTitle className="font-headline text-2xl">Institution payment settings</DialogTitle>
+                <DialogDescription className="text-on-surface-variant">
+                  Configure your academy UPI ID and merchant name for student payments.
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-4 py-4">
@@ -203,18 +188,18 @@ const FeesDashboard = () => {
                   <Input value={settings.upi_id} onChange={e => setSettings({ ...settings, upi_id: e.target.value })} placeholder="example@upi" />
                 </div>
                 <div className="space-y-2">
-                  <Label>Merchant Name</Label>
+                  <Label>Merchant name</Label>
                   <Input value={settings.merchant_name} onChange={e => setSettings({ ...settings, merchant_name: e.target.value })} placeholder="Visiona Academy" />
                 </div>
                 <div className="space-y-2">
-                  <Label>Institution Address</Label>
+                  <Label>Institution address</Label>
                   <Input value={settings.address} onChange={e => setSettings({ ...settings, address: e.target.value })} placeholder="123 Education St, City" />
                 </div>
                 <div className="space-y-2">
-                  <Label>Contact Phone</Label>
+                  <Label>Contact phone</Label>
                   <Input value={settings.phone} onChange={e => setSettings({ ...settings, phone: e.target.value })} placeholder="+91 1234567890" />
                 </div>
-                <Button className="w-full bg-emerald-600 hover:bg-emerald-700" onClick={saveSettings}>Save Settings</Button>
+                <Button className="w-full" onClick={saveSettings}>Save settings</Button>
               </div>
             </DialogContent>
           </Dialog>
@@ -222,55 +207,53 @@ const FeesDashboard = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {[
-          { label: 'Total Revenue', value: metrics.totalFeesCollected, icon: IndianRupee, color: 'text-emerald-600', bg: 'bg-emerald-50' },
-          { label: 'Outstanding', value: metrics.pendingAmount, icon: CreditCard, color: 'text-rose-600', bg: 'bg-rose-50' },
-          { label: 'Active Learners', value: metrics.totalStudents, icon: Users, color: 'text-blue-600', bg: 'bg-blue-50', suffix: '' },
-          { label: 'Efficiency', value: metrics.collectionRate, icon: TrendingUp, color: 'text-amber-600', bg: 'bg-amber-50', suffix: '%' },
+          { label: 'Total revenue', value: metrics.totalFeesCollected, icon: IndianRupee, tone: 'bg-success-container text-success-on-container' },
+          { label: 'Outstanding', value: metrics.pendingAmount, icon: CreditCard, tone: 'bg-destructive-container text-destructive-on-container' },
+          { label: 'Active learners', value: metrics.totalStudents, icon: Users, tone: 'bg-tertiary-container/15 text-tertiary', suffix: '' },
+          { label: 'Collection rate', value: metrics.collectionRate, icon: TrendingUp, tone: 'bg-warning-container text-warning-on-container', suffix: '%' },
         ].map((stat, i) => (
-          <Card key={i} className="border-0 shadow-sm overflow-hidden group hover:shadow-md transition-all">
-            <CardContent className="p-0">
-              <div className="flex items-center p-3 sm:p-6 gap-2 sm:gap-4">
-                <div className={`${stat.bg} ${stat.color} p-2 sm:p-3 rounded-lg sm:rounded-xl group-hover:scale-110 transition-transform`}>
-                  <stat.icon className="h-4 w-4 sm:h-6 sm:w-6" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[10px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wide sm:tracking-wider leading-tight">{stat.label}</p>
-                  <h3 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white truncate">
-                    {typeof stat.value === 'number' && (stat.label.includes('Revenue') || stat.label === 'Outstanding') ? formatCurrency(stat.value) : stat.value}
-                    {stat.suffix ?? ''}
-                  </h3>
-                </div>
+          <Card key={i} className="p-4 sm:p-5">
+            <div className="flex items-center gap-3">
+              <div className={`${stat.tone} p-2.5 rounded-[10px] shrink-0`}>
+                <stat.icon className="h-4 w-4 sm:h-5 sm:w-5" />
               </div>
-            </CardContent>
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider leading-tight">{stat.label}</p>
+                <h3 className="font-numeric text-xl sm:text-2xl font-bold text-on-surface truncate mt-0.5">
+                  {typeof stat.value === 'number' && (stat.label.includes('revenue') || stat.label === 'Outstanding') ? formatCurrency(stat.value) : stat.value}
+                  {stat.suffix ?? ''}
+                </h3>
+              </div>
+            </div>
           </Card>
         ))}
       </div>
 
-      <Card className="border-0 shadow-sm">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-lg font-bold flex items-center gap-2">
-            <CreditCard className="h-5 w-5 text-emerald-500" />
-            Live Transactions
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-xl flex items-center gap-2">
+            <CreditCard className="h-5 w-5 text-primary" />
+            Recent Transactions
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="space-y-4">
+          <div className="space-y-3">
             {recentPayments.map(payment => (
-              <div key={payment.id} className="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-800/50 rounded-xl hover:bg-gray-100 transition-colors">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-white dark:bg-gray-700 flex items-center justify-center text-emerald-600 font-bold">
+              <div key={payment.id} className="flex items-center justify-between p-3.5 rounded-[10px] border border-outline-variant bg-surface-container-low">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-full bg-primary-container/15 text-primary flex items-center justify-center font-bold text-sm shrink-0">
                     {payment.student_name.charAt(0)}
                   </div>
-                  <div>
-                    <p className="font-bold text-gray-900 dark:text-white">{payment.student_name}</p>
-                    <p className="text-xs text-gray-500">{new Date(payment.payment_date).toLocaleDateString()}</p>
+                  <div className="min-w-0">
+                    <p className="font-bold text-sm text-on-surface truncate">{payment.student_name}</p>
+                    <p className="font-numeric text-xs text-on-surface-variant">{new Date(payment.payment_date).toLocaleDateString('en-IN')}</p>
                   </div>
                 </div>
-                <div className="text-right">
-                  <p className="font-black text-emerald-600">{formatCurrency(payment.payment_amount)}</p>
-                  <Badge variant="outline" className="text-[10px] uppercase font-bold text-gray-400 border-gray-200">
+                <div className="text-right shrink-0">
+                  <p className="font-numeric font-bold text-sm text-success">{formatCurrency(payment.payment_amount)}</p>
+                  <Badge variant="outline" className="text-[10px] uppercase font-bold mt-0.5">
                     {payment.payment_method}
                   </Badge>
                 </div>

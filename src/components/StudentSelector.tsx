@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -109,10 +109,10 @@ const StudentSelector = ({ isOpen, onClose, onSelectStudent }: StudentSelectorPr
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'paid': return 'text-green-600';
-      case 'partial': return 'text-yellow-600';
-      case 'pending': return 'text-red-600';
-      default: return 'text-gray-600';
+      case 'paid': return 'text-emerald-700 dark:text-emerald-400';
+      case 'partial': return 'text-amber-700 dark:text-amber-400';
+      case 'pending': return 'text-red-700 dark:text-red-400';
+      default: return 'text-on-surface-variant';
     }
   };
 
@@ -131,10 +131,10 @@ const StudentSelector = ({ isOpen, onClose, onSelectStudent }: StudentSelectorPr
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] sm:max-w-2xl max-h-[88svh] overflow-hidden rounded-2xl p-4 sm:p-6 flex flex-col">
+      <DialogContent className="w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] sm:max-w-2xl max-h-[88svh] overflow-hidden rounded-[16px] p-4 sm:p-6 flex flex-col">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <MessageCircle className="h-5 w-5 text-green-600" />
+          <DialogTitle className="flex items-center gap-2 text-on-surface">
+            <MessageCircle className="h-5 w-5 text-primary" />
             Select Student for WhatsApp
           </DialogTitle>
           <DialogDescription className="sr-only">
@@ -142,9 +142,9 @@ const StudentSelector = ({ isOpen, onClose, onSelectStudent }: StudentSelectorPr
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 flex-1 overflow-hidden">
+        <div className="space-y-4 flex-1 flex flex-col min-h-0 overflow-hidden">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-on-surface-variant h-4 w-4" />
             <Input
               placeholder="Search students by name or class..."
               value={searchTerm}
@@ -153,33 +153,33 @@ const StudentSelector = ({ isOpen, onClose, onSelectStudent }: StudentSelectorPr
             />
           </div>
 
-          <div className="overflow-y-auto max-h-96 space-y-2">
+          <div className="overflow-y-auto scrollbar-hide max-h-96 space-y-2 pr-0.5">
             {loading ? (
               <div className="text-center py-8">
-                <p className="text-gray-600">Loading students...</p>
+                <p className="text-on-surface-variant">Loading students...</p>
               </div>
             ) : filteredStudents.length === 0 ? (
               <div className="text-center py-8">
-                <p className="text-gray-600">No students found</p>
+                <p className="text-on-surface-variant">No students found</p>
               </div>
             ) : (
               filteredStudents.map((student) => (
                 <div
                   key={student.id}
-                  className="p-3 border border-gray-200 rounded-lg hover:border-green-300 hover:bg-green-50 cursor-pointer transition-colors"
+                  className="p-3 bg-surface-container-low border border-outline-variant rounded-xl hover:border-primary hover:bg-surface-container-high cursor-pointer transition-colors"
                   onClick={() => handleSelectStudent(student)}
                 >
-                  <div className="flex justify-between items-start">
+                  <div className="flex justify-between items-start gap-3">
                     <div>
-                      <h3 className="font-medium text-gray-900">{student.full_name}</h3>
-                      <p className="text-sm text-gray-600">Class: {student.class}</p>
-                      <p className="text-sm text-gray-600">Phone: {student.contact_number || 'Not provided'}</p>
+                      <h3 className="font-semibold text-on-surface">{student.full_name}</h3>
+                      <p className="text-sm text-on-surface-variant">Class: {student.class}</p>
+                      <p className="text-sm text-on-surface-variant font-numeric">Phone: {student.contact_number || 'Not provided'}</p>
                     </div>
-                    <div className="text-right">
-                      <p className={`text-sm font-medium ${getStatusColor(student.payment_status)}`}>
+                    <div className="text-right shrink-0">
+                      <p className={`text-sm font-semibold ${getStatusColor(student.payment_status)}`}>
                         {student.payment_status.replace('_', ' ').toUpperCase()}
                       </p>
-                      <p className="text-xs text-gray-500">
+                      <p className="text-xs text-on-surface-variant font-numeric">
                         Pending: {formatCurrency(student.pending_amount)}
                       </p>
                     </div>
@@ -189,7 +189,7 @@ const StudentSelector = ({ isOpen, onClose, onSelectStudent }: StudentSelectorPr
             )}
           </div>
 
-          <div className="flex gap-3 pt-4 border-t">
+          <div className="flex gap-3 pt-4 border-t border-outline-variant">
             <Button variant="outline" onClick={onClose} className="flex-1">
               Cancel
             </Button>

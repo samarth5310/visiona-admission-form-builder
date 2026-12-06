@@ -1,213 +1,53 @@
-# Visiona Admin System
+# Visiona Education Academy Management System
 
-A secure React-based admin dashboard for student management with authentication, fees tracking, homework management, and attendance monitoring.
+A React, Vite, Capacitor, and Supabase application for managing student admissions, fees, UPI payment verification, homework, marks, quizzes, and notices.
 
-## 🔐 Security Features
+## Security Features
 
-- **Bcrypt Password Hashing**: All passwords are securely hashed using bcrypt
-- **Row Level Security (RLS)**: Database access controlled via Supabase RLS policies
-- **Secure Authentication**: Server-side password verification using secure functions
-- **Session Management**: Secure session handling with automatic cleanup
+- **Supabase Auth (Admin)**: Administrators authenticate with email/password via Supabase Auth and are verified against `is_admin_user()` (`authorized_users` / JWT role).
+- **Row Level Security (RLS)**: Database write operations and administrative tables are guarded via Supabase RLS policies.
+- **Scoped Student Lookup**: Student portal login uses `student_login_lookup` to return minimal non-sensitive profile metadata.
+- **Payment Verification**: Student UPI submissions enter `fee_payments` as `pending_verification` and only count toward cleared fees once verified by an admin.
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Prerequisites
-- Node.js 18+ 
+- Node.js 18+
 - npm 8+
-- Supabase account
+- Supabase project
 
 ### Installation
 
-1. **Clone the repository**
-   ```bash
-   git clone <repository-url>
-   cd visiona-admin
-   ```
-
-2. **Install dependencies**
+1. **Install dependencies**
    ```bash
    npm install
    ```
 
-3. **Environment Setup**
+2. **Environment Setup**
+   Create `.env` with your Supabase credentials:
    ```bash
-   # Copy environment file
-   cp .env.example .env
-   
-   # Edit .env with your Supabase credentials
    VITE_SUPABASE_URL=your_supabase_project_url
    VITE_SUPABASE_PUBLISHABLE_KEY=your_supabase_anon_key
    ```
 
-4. **Start development server**
+3. **Start development server**
    ```bash
    npm run dev
    ```
 
-5. **Open in browser**
-   ```
-   http://localhost:5173
-   ```
-
-## 📁 Project Structure
-
-```
-src/
-├── components/           # Reusable UI components
-│   ├── ui/              # shadcn/ui components
-│   ├── Navigation.tsx   # Main navigation
-│   └── ProtectedRoute.tsx
-├── contexts/            # React contexts
-│   └── AuthContext.tsx  # Authentication context
-├── pages/               # Page components
-│   ├── Login.tsx
-│   ├── Students.tsx
-│   ├── Fees.tsx
-│   ├── Homework.tsx
-│   └── Attendance.tsx
-├── integrations/        # External service integrations
-│   └── supabase/        # Supabase client and types
-└── lib/                 # Utility functions
-```
-
-## 🛠️ Available Scripts
+## Available Scripts
 
 ```bash
-# Development
 npm run dev              # Start development server
 npm run build            # Build for production
+npm run build:dev        # Build in development mode
 npm run preview          # Preview production build
-
-# Code Quality
 npm run lint             # Run ESLint
-npm run type-check       # TypeScript type checking
+npm run import:students  # Import manual student records
 ```
 
-## 📊 Features
+## Features
 
-### 🔑 Authentication
-- Secure login with mobile number and password
-- Bcrypt password hashing
-- Session persistence
-- Automatic logout on invalid sessions
-
-### 👥 Student Management
-- Student registration and profiles
-- Student search and filtering
-- Student status tracking
-
-### 💰 Fees Management
-- Fee structure setup
-- Payment tracking
-- Receipt generation
-- Payment history
-
-### 📚 Homework Management
-- Assignment creation and distribution
-- Google Drive integration
-- Homework tracking by class/student
-
-### 📅 Attendance Management
-- Daily attendance marking
-- Attendance history
-- WhatsApp integration for absent notifications
-
-## 🔧 Technology Stack
-
-### Frontend
-- **React 18** - UI library
-- **TypeScript** - Type safety
-- **Vite** - Build tool
-- **Tailwind CSS** - Styling
-- **shadcn/ui** - UI components
-- **React Router** - Navigation
-
-### Backend
-- **Supabase** - Backend as a Service
-- **PostgreSQL** - Database
-- **Row Level Security** - Access control
-
-### Security
-- **bcrypt** - Password hashing
-- **RLS Policies** - Database security
-- **HTTPS** - Secure communication
-
-## 🔒 Security Implementation
-
-### Database Security
-```sql
--- Example: Secure authentication function
-CREATE OR REPLACE FUNCTION public.authenticate_user(
-  input_mobile_number TEXT,
-  input_password TEXT
-)
-RETURNS TABLE(user_id UUID, user_name TEXT, mobile_number TEXT, user_role TEXT)
-LANGUAGE plpgsql
-SECURITY DEFINER
-```
-
-### RLS Policies
-- All tables protected with appropriate RLS policies
-- User-specific data access controls
-- Admin-only operations secured
-
-## 📱 Mobile Responsive
-
-The application is fully responsive and works seamlessly on:
-- 📱 Mobile devices (320px+)
-- 📱 Tablets (768px+)
-- 💻 Desktop (1024px+)
-
-## 🚀 Deployment
-
-### Supabase Setup
-1. Create a new Supabase project
-2. Run the database migrations
-3. Configure authentication settings
-4. Set up RLS policies
-
-### Frontend Deployment
-```bash
-# Build for production
-npm run build
-
-# Deploy to your preferred hosting service
-# (Vercel, Netlify, etc.)
-```
-
-## 📄 Environment Variables
-
-```bash
-# Required
-VITE_SUPABASE_URL=your_supabase_project_url
-VITE_SUPABASE_PUBLISHABLE_KEY=your_supabase_anon_key
-
-# Optional (for development)
-VITE_APP_ENV=development
-```
-
-## 🐛 Troubleshooting
-
-### Common Issues
-
-1. **Login fails**: Check Supabase credentials and RLS policies
-2. **Build errors**: Ensure all dependencies are installed
-3. **Database errors**: Verify migration status
-
-### Getting Help
-- Check the console for error messages
-- Verify environment variables
-- Review the Security.md file for security-related issues
-
-## 📝 License
-
-This project is proprietary software. All rights reserved.
-
-## 🤝 Contributing
-
-This is a private project. For internal development only.
-
----
-
-**Version**: 1.0.0  
-**Last Updated**: December 2024
+- **Admin Portal**: Admissions, student directory, residential status, fee breakdown & UPI verification, receipts (PDF), homework, marks, documents, quizzes, and broadcast/targeted notices.
+- **Student Portal**: Mobile-number login, dashboard & leaderboard, fee details with UPI QR/intent payment & UTR submission, homework links, marks/performance breakdown, and quizzes.
+- **Mobile & PWA**: Configured with `vite-plugin-pwa` for web and `@capacitor/android` (`com.visiona.app`) for Android builds.

@@ -1,10 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { BookOpen, ExternalLink, Calendar, User, FileText } from 'lucide-react';
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { safeStorage } from '@/utils/safeStorage';
+import BrandLoader from './BrandLoader';
 
 interface HomeworkItem {
   id: string;
@@ -19,85 +21,58 @@ interface HomeworkItem {
 }
 
 const StudentHomework = () => {
-  const [homework, setHomework] = useState<HomeworkItem[]>([]);
-  const [loading, setLoading] = useState(true);
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
-  useEffect(() => {
-    let mounted = true;
+  const studentStr = safeStorage.getItem('visiona_student_data');
+  const student = studentStr ? (() => { try { return JSON.parse(studentStr); } catch { return null; } })() : null;
 
-    fetchHomework();
-
-    // Use random channel ID to ensure uniqueness and prevent "subscribe multiple times" error
-    const channelId = Math.random().toString(36).substring(7);
-    const channel = supabase
-      .channel(`homework-changes-${channelId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'homework'
-        },
-        () => {
-          if (mounted) fetchHomework();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      mounted = false;
-      // Immediate cleanup is better to prevent lingering subscriptions
-      supabase.removeChannel(channel);
-    };
-  }, []);
-
-  const fetchHomework = async () => {
-    try {
-      const studentData = safeStorage.getItem('visiona_student_data');
-      if (!studentData) {
-        console.error('No student data found');
-        return;
-      }
-
-      const student = JSON.parse(studentData);
-
-      // Fetch all homework
+  const { data: homework = [], isLoading: loading } = useQuery({
+    queryKey: ['student-homework', student?.id, student?.class],
+    enabled: Boolean(student?.id),
+    queryFn: async (): Promise<HomeworkItem[]> => {
       const { data, error } = await supabase
         .from('homework')
         .select('*')
         .order('created_at', { ascending: false });
 
       if (error) {
-        console.error('Error fetching homework:', error);
+        toast({
+          title: "Error",
+          description: "Failed to fetch homework assignments",
+          variant: "destructive",
+        });
         throw error;
       }
 
-      // Filter homework for this student
-      const studentHomework = data?.filter(hw => {
-        // Check if assigned to student's class
+      return (data || []).filter((hw) => {
         const isClassAssignment = hw.assigned_to_class === student.class;
-
-        // Check if assigned to this specific student
-        const isIndividualAssignment = hw.assigned_to_students &&
-          Array.isArray(hw.assigned_to_students) &&
-          hw.assigned_to_students.includes(student.id);
-
+        const isIndividualAssignment =
+          Array.isArray(hw.assigned_to_students) && hw.assigned_to_students.includes(student.id);
         return isClassAssignment || isIndividualAssignment;
-      }) || [];
-
-      setHomework(studentHomework);
-    } catch (error) {
-      console.error('Error in fetchHomework:', error);
-      toast({
-        title: "Error",
-        description: "Failed to fetch homework assignments",
-        variant: "destructive",
       });
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+  });
+
+  useEffect(() => {
+    let mounted = true;
+    const channelId = Math.random().toString(36).substring(7);
+    const channel = supabase
+      .channel(`homework-changes-${channelId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'homework' },
+        () => {
+          if (mounted) void queryClient.invalidateQueries({ queryKey: ['student-homework'] });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      mounted = false;
+      supabase.removeChannel(channel);
+    };
+  }, [queryClient]);
 
   const handleOpenLink = (link: string | null | undefined) => {
     if (!link || typeof link !== 'string') {
@@ -124,74 +99,67 @@ const StudentHomework = () => {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center p-12">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600"></div>
-      </div>
-    );
+    return <BrandLoader size="sm" className="py-12" />;
   }
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Homework Assignments</h2>
-          <p className="text-gray-500 dark:text-gray-400">View and submit your assignments</p>
+          <h2 className="font-display-md text-on-surface">Homework Assignments</h2>
+          <p className="text-sm text-on-surface-variant">Open and review your class assignments</p>
         </div>
       </div>
 
       {homework.length === 0 ? (
-        <Card className="border-dashed border-2 bg-gray-50 dark:bg-white/5 dark:border-white/10">
+        <Card className="border-dashed bg-surface-container-low">
           <CardContent className="flex flex-col items-center justify-center py-12">
-            <div className="p-4 rounded-full bg-blue-100 dark:bg-blue-900/20 mb-4">
-              <BookOpen className="h-8 w-8 text-blue-600 dark:text-blue-400" />
+            <div className="p-4 rounded-full bg-primary-container/15 text-primary mb-4">
+              <BookOpen className="h-7 w-7" />
             </div>
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white">No Assignments Yet</h3>
-            <p className="text-gray-500 dark:text-gray-400 text-center max-w-sm mt-2">
-              You're all caught up! Check back later for new homework assignments.
+            <h3 className="font-headline text-xl font-bold text-on-surface">No assignments yet</h3>
+            <p className="text-sm text-on-surface-variant text-center max-w-sm mt-2">
+              You are all caught up. New homework links will appear here.
             </p>
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {homework.map((item) => (
-            <Card key={item.id} className="group hover:shadow-lg transition-all duration-300 border-0 shadow-md bg-white dark:bg-[#0B1121] dark:text-white overflow-hidden">
-              <div className="h-2 bg-gradient-to-r from-blue-500 to-purple-500" />
-              <CardContent className="p-6">
+            <Card key={item.id} className="overflow-hidden hover:border-primary transition-colors duration-100">
+              <div className="h-1.5 bg-primary" />
+              <CardContent className="p-5">
                 <div className="flex justify-between items-start mb-4">
-                  <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400">
-                    <FileText className="h-6 w-6" />
+                  <div className="p-2 rounded-[8px] bg-primary-container/15 text-primary">
+                    <FileText className="h-5 w-5" />
                   </div>
-                  <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300">
+                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface">
                     {item.subject}
                   </span>
                 </div>
 
-                <h3 className="font-bold text-lg mb-2 line-clamp-1 group-hover:text-blue-500 transition-colors">
+                <h3 className="font-bold text-lg text-on-surface mb-1.5 line-clamp-1">
                   {item.title}
                 </h3>
 
-                <p className="text-sm text-gray-500 dark:text-gray-400 mb-4 line-clamp-2 h-10">
+                <p className="text-sm text-on-surface-variant mb-4 line-clamp-2 h-10">
                   {item.description || "No description provided."}
                 </p>
 
-                <div className="flex items-center gap-4 text-xs text-gray-500 dark:text-gray-400 mb-6">
+                <div className="flex items-center gap-4 text-xs text-on-surface-variant mb-5">
                   <div className="flex items-center gap-1">
-                    <User className="h-3 w-3" />
+                    <User className="h-3.5 w-3.5" />
                     <span>{item.assigned_by}</span>
                   </div>
-                  <div className="flex items-center gap-1">
-                    <Calendar className="h-3 w-3" />
-                    <span>{new Date(item.created_at).toLocaleDateString()}</span>
+                  <div className="flex items-center gap-1 font-numeric">
+                    <Calendar className="h-3.5 w-3.5" />
+                    <span>{new Date(item.created_at).toLocaleDateString('en-IN')}</span>
                   </div>
                 </div>
 
-                <Button
-                  onClick={() => handleOpenLink(item.google_drive_link)}
-                  className="w-full bg-gray-900 dark:bg-white dark:text-gray-900 hover:bg-blue-600 dark:hover:bg-blue-500 hover:text-white transition-colors"
-                >
-                  <ExternalLink className="h-4 w-4 mr-2" />
-                  View Assignment
+                <Button onClick={() => handleOpenLink(item.google_drive_link)} className="w-full">
+                  <ExternalLink className="h-4 w-4" />
+                  Open assignment
                 </Button>
               </CardContent>
             </Card>
