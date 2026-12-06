@@ -42,7 +42,7 @@ const PortalShell: React.FC<PortalShellProps> = ({
   };
 
   const renderRailContent = (onClose?: () => void) => (
-    <div className="flex h-full flex-col justify-between p-4">
+    <div className="flex h-full flex-col justify-between p-4 overflow-y-auto scrollbar-hide">
       <div className="space-y-6">
         {/* Brand Block */}
         <div className="flex items-center justify-between gap-3 px-2 pt-1">
@@ -172,7 +172,7 @@ const PortalShell: React.FC<PortalShellProps> = ({
       {/* Main Column */}
       <div className="flex flex-1 flex-col h-full min-w-0 overflow-hidden">
         {/* Sticky Top Utility Bar (64px + safe-area) */}
-        <header className="botanical-surface-header flex-none min-h-16 flex items-center justify-between px-4 md:px-5 lg:px-6 pt-[env(safe-area-inset-top)] z-20">
+        <header className="botanical-surface-header flex-none min-h-16 flex items-center justify-between px-4 md:px-5 lg:px-6 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] z-20">
           <div className="flex items-center gap-3 min-w-0">
             {/* Tablet drawer trigger */}
             <Button
@@ -246,8 +246,8 @@ const PortalShell: React.FC<PortalShellProps> = ({
         </header>
 
         {/* Scrollable Content Area */}
-        <main className="flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-[1280px] px-4 md:px-5 lg:px-6 py-5 md:py-6 pb-28 md:pb-8">
+        <main className="flex-1 overflow-y-auto pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+          <div className="mx-auto w-full max-w-[1280px] px-4 md:px-5 lg:px-6 py-5 md:py-6 pb-[max(7rem,env(safe-area-inset-bottom))] md:pb-8">
             <motion.div
               key={transitionKey}
               initial={{ opacity: 0, y: 6 }}

@@ -22,9 +22,9 @@ export default defineConfig(({ mode }) => ({
       manifest: {
         name: 'Visiona Education Academy',
         short_name: 'VisionaApp',
-        description: 'Fees Management System for Visiona Education Academy',
-        theme_color: '#ffffff',
-        background_color: '#ffffff',
+        description: 'Visiona Education Academy Portal',
+        theme_color: '#005c55',
+        background_color: '#ecfdf6',
         start_url: '/',
         display: 'standalone',
         icons: [

@@ -120,7 +120,7 @@ const StudentDocuments = ({ studentData }: StudentDocumentsProps) => {
                     </p>
 
                     {doc.url && (
-                      <div className="flex items-center gap-2 mt-3">
+                      <div className="flex flex-wrap items-center gap-2 mt-3">
                         <a href={doc.url} target="_blank" rel="noopener noreferrer">
                           <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5">
                             <ExternalLink className="h-3.5 w-3.5" />

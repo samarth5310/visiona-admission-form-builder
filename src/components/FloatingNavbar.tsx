@@ -17,7 +17,7 @@ const FloatingNavbar = ({ role, items, activeId, isDarkMode, onChange }: Floatin
   );
 
   return (
-    <div className="fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 px-3 sm:px-6 pointer-events-none">
+    <div className="fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 px-3 sm:px-6 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pointer-events-none">
       <div className="mx-auto max-w-3xl pointer-events-auto">
         <motion.nav
           initial={{ opacity: 0, y: 16 }}

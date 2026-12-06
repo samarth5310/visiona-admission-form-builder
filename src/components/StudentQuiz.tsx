@@ -520,8 +520,7 @@ const StudentQuiz = ({ studentData }: StudentQuizProps) => {
         </div>
 
         <div
-          className="rounded-[12px] overflow-hidden border border-outline-variant bg-surface-container-lowest dark:bg-surface-container"
-          style={{ height: 'calc(100vh - 220px)' }}
+          className="rounded-[12px] overflow-hidden border border-outline-variant bg-surface-container-lowest dark:bg-surface-container h-[max(320px,calc(100svh-14rem))] sm:h-[calc(100svh-220px)]"
         >
           <iframe
             src={embedUrl}
