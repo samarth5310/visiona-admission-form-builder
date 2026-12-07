@@ -1,21 +1,46 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button } from "@/components/ui/button";
+import { useQuery } from '@tanstack/react-query';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ArrowLeft, Trophy, Sun, Moon } from 'lucide-react';
 import { useTheme } from '@/contexts/ThemeContext';
+import { fetchPublicAchievers, DynamicAchiever } from '@/utils/r2Storage';
+
+const EXAM_FILTERS = ['All', 'Navodaya', 'Sainik', 'Morarji', 'Kittur', 'RMS', 'Alvas'] as const;
 
 const Results = () => {
   const navigate = useNavigate();
   const { isDarkMode, toggleTheme } = useTheme();
+  const [selectedExam, setSelectedExam] = useState<string>('All');
+  const [lightboxItem, setLightboxItem] = useState<{
+    src: string;
+    title: string;
+    subtitle?: string;
+  } | null>(null);
+
+  const { data: dynamicAchievers = [] } = useQuery({
+    queryKey: ['public-achievers'],
+    queryFn: fetchPublicAchievers,
+  });
+
   const imageModules = import.meta.glob('/src/assets/results-nav/*.{png,jpg,jpeg,PNG,JPG,JPEG}', {
     eager: true,
     import: 'default',
   }) as Record<string, string>;
 
-  const studentImages = Object.entries(imageModules)
+  const archiveImages = Object.entries(imageModules)
     .sort(([leftPath], [rightPath]) =>
       leftPath.localeCompare(rightPath, undefined, { numeric: true, sensitivity: 'base' })
     )
     .map(([, imageUrl]) => imageUrl);
+
+  const filteredDynamic: DynamicAchiever[] = dynamicAchievers.filter(
+    (a) => selectedExam === 'All' || a.exam_name.toLowerCase() === selectedExam.toLowerCase()
+  );
+
+  const totalCount = dynamicAchievers.length + archiveImages.length;
 
   return (
     <div className="min-h-screen bg-surface text-on-surface transition-colors">
@@ -56,7 +81,7 @@ const Results = () => {
       {/* Hero Section */}
       <section className="py-12 md:py-16">
         <div className="max-w-7xl mx-auto px-4 md:px-5 lg:px-6 text-center">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-secondary-container/20 border border-secondary/30 text-secondary text-xs font-bold uppercase tracking-wider mb-6">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-secondary-container/20 border border-secondary/30 text-secondary text-xs font-bold mb-6">
             <Trophy className="w-3.5 h-3.5" />
             ಯಶಸ್ಸಿನ ಕಥೆಗಳು • Hall of Achievers
           </div>
@@ -74,7 +99,88 @@ const Results = () => {
         </div>
       </section>
 
-      {/* Individual Student Gallery */}
+      {/* Dynamic R2 Achievers Section (when published) */}
+      {dynamicAchievers.length > 0 && (
+        <section className="pb-14">
+          <div className="max-w-7xl mx-auto px-4 md:px-5 lg:px-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 mb-6 border-b border-outline-variant">
+              <div>
+                <h2 className="font-headline text-2xl font-bold text-on-surface">
+                  Recent Selections
+                </h2>
+                <p className="text-sm text-on-surface-variant">
+                  Filter achievers by competitive entrance exam
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {EXAM_FILTERS.map((exam) => (
+                  <Button
+                    key={exam}
+                    size="sm"
+                    variant={selectedExam === exam ? 'default' : 'outline'}
+                    onClick={() => setSelectedExam(exam)}
+                    className="h-8 text-xs"
+                  >
+                    {exam}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            {filteredDynamic.length === 0 ? (
+              <p className="text-center py-8 text-sm text-on-surface-variant">
+                No selections uploaded for {selectedExam} yet.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                {filteredDynamic.map((item) => (
+                  <button
+                    type="button"
+                    key={item.id}
+                    onClick={() =>
+                      setLightboxItem({
+                        src: item.image_url,
+                        title: item.student_name,
+                        subtitle: `${item.exam_name}${item.rank_or_score ? ` · ${item.rank_or_score}` : ''}${item.year ? ` (${item.year})` : ''}`,
+                      })
+                    }
+                    className="text-left rounded-[12px] overflow-hidden border border-outline-variant hover:border-primary transition-colors bg-surface-container-lowest dark:bg-surface-container shadow-tactile"
+                  >
+                    <img
+                      src={item.image_url}
+                      alt={item.student_name}
+                      className="w-full h-36 sm:h-44 object-cover"
+                      loading="lazy"
+                    />
+                    <div className="p-3 space-y-1">
+                      <p className="font-bold text-sm text-on-surface truncate">
+                        {item.student_name}
+                      </p>
+                      <div className="flex items-center justify-between gap-1">
+                        <Badge variant="success" className="text-[10px]">
+                          {item.exam_name}
+                        </Badge>
+                        {item.year && (
+                          <span className="text-[11px] font-numeric text-on-surface-variant">
+                            {item.year}
+                          </span>
+                        )}
+                      </div>
+                      {item.rank_or_score && (
+                        <p className="text-[11px] text-on-surface-variant truncate">
+                          {item.rank_or_score}
+                        </p>
+                      )}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Achievers Archive Gallery */}
       <section className="pb-20">
         <div className="max-w-7xl mx-auto px-4 md:px-5 lg:px-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-6 mb-6 border-b border-outline-variant">
@@ -87,14 +193,21 @@ const Results = () => {
               </p>
             </div>
             <span className="font-numeric text-xs font-semibold text-primary bg-primary-container/15 px-3 py-1 rounded-full w-fit">
-              {studentImages.length} Achievers
+              {totalCount} Achievers
             </span>
           </div>
 
           <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3 md:gap-4">
-            {studentImages.map((imageUrl, index) => (
-              <div
+            {archiveImages.map((imageUrl, index) => (
+              <button
+                type="button"
                 key={index}
+                onClick={() =>
+                  setLightboxItem({
+                    src: imageUrl,
+                    title: `Visiona Achiever #${index + 1}`,
+                  })
+                }
                 className="rounded-[12px] overflow-hidden border border-outline-variant hover:border-primary transition-colors duration-100 bg-surface-container-lowest p-1.5 shadow-tactile"
               >
                 <img
@@ -103,11 +216,29 @@ const Results = () => {
                   className="w-full h-24 sm:h-32 md:h-40 lg:h-44 object-contain rounded-[8px]"
                   loading="lazy"
                 />
-              </div>
+              </button>
             ))}
           </div>
         </div>
       </section>
+
+      <Dialog open={!!lightboxItem} onOpenChange={(open) => !open && setLightboxItem(null)}>
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-xl rounded-[16px] p-4 sm:p-6">
+          <DialogHeader>
+            <DialogTitle>{lightboxItem?.title}</DialogTitle>
+            {lightboxItem?.subtitle && (
+              <DialogDescription>{lightboxItem.subtitle}</DialogDescription>
+            )}
+          </DialogHeader>
+          {lightboxItem && (
+            <img
+              src={lightboxItem.src}
+              alt={lightboxItem.title}
+              className="w-full max-h-[68svh] object-contain rounded-xl border border-outline-variant bg-surface-container-low"
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

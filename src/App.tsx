@@ -75,14 +75,35 @@ const App: React.FC = () => {
                       </ProtectedRoute>
                     }>
                       <Route path="/admin-dashboard" element={<AdminDashboardHome />} />
+                      <Route
+                        path="/admission"
+                        element={
+                          <ProtectedRoute allowedRoles={['admin']}>
+                            <Admission />
+                          </ProtectedRoute>
+                        }
+                      />
                       <Route path="/students" element={<Students />} />
-                      <Route path="/admission" element={<Admission />} />
                       <Route path="/marks" element={<Marks />} />
-                      <Route path="/fees" element={<Fees />} />
+                      <Route
+                        path="/fees"
+                        element={
+                          <ProtectedRoute allowedRoles={['admin']}>
+                            <Fees />
+                          </ProtectedRoute>
+                        }
+                      />
                       <Route path="/documents" element={<Documents />} />
                       <Route path="/homework" element={<Homework />} />
                       <Route path="/quizzes" element={<AdminQuizzes />} />
-                      <Route path="/settings" element={<Settings />} />
+                      <Route
+                        path="/settings"
+                        element={
+                          <ProtectedRoute allowedRoles={['admin']}>
+                            <Settings />
+                          </ProtectedRoute>
+                        }
+                      />
                     </Route>
 
                     <Route path="*" element={<NotFound />} />

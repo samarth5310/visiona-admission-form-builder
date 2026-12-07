@@ -3,9 +3,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
-import { GraduationCap, TrendingUp, TrendingDown, Minus, BarChart3, Calendar, AlertCircle } from 'lucide-react';
+import { GraduationCap, TrendingUp, TrendingDown, Minus, BarChart3, Calendar, AlertCircle, Download } from 'lucide-react';
+import { Button } from "@/components/ui/button";
 import type { StudentMark } from '@/types/marks';
 import { safeStorage } from '@/utils/safeStorage';
+import { downloadReportCardPdf } from '@/utils/reportCardPdf';
 import BrandLoader from './BrandLoader';
 
 const StudentMarks = () => {
@@ -170,11 +172,47 @@ const StudentMarks = () => {
       })
       .sort((a, b) => b.pct - a.pct)[0]?.subject || '—';
 
+  const parsedStudent = studentStr
+    ? (() => {
+        try {
+          return JSON.parse(studentStr);
+        } catch {
+          return null;
+        }
+      })()
+    : null;
+
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="font-display-md text-on-surface">Academic Performance</h2>
-        <p className="text-sm text-on-surface-variant">Track your test results and subject averages</p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="font-display-md text-on-surface">Academic Performance</h2>
+          <p className="text-sm text-on-surface-variant">Track your test results and subject averages</p>
+        </div>
+        {marks.length > 0 && parsedStudent && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              void downloadReportCardPdf(
+                {
+                  id: parsedStudent.id,
+                  full_name: parsedStudent.full_name || 'Student',
+                  admission_number: parsedStudent.admission_number,
+                  class: parsedStudent.class,
+                  father_name: parsedStudent.father_name,
+                  contact_number: parsedStudent.contact_number,
+                },
+                marks
+              )
+            }
+            className="gap-2 w-full sm:w-auto"
+          >
+            <Download className="h-4 w-4 text-primary" />
+            Report Card PDF
+          </Button>
+        )}
       </div>
 
       {marks.length > 0 && (

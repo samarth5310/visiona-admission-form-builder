@@ -1,13 +1,20 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Users, GraduationCap, School, Calendar, FileText, CreditCard, BookOpen, ArrowRight } from 'lucide-react';
+import { Users, GraduationCap, School, Calendar, FileText, CreditCard, BookOpen, ArrowRight, Trophy } from 'lucide-react';
 import { supabase } from "@/integrations/supabase/client";
 import { ACADEMY_CONFIG, getAcademicYear } from '@/config/academy';
+import AdminAchieversModal from '@/components/AdminAchieversModal';
+import AdminInquiriesPanel from '@/components/AdminInquiriesPanel';
+import { useAuth } from '@/contexts/AuthContext';
 
 const AdminDashboardHome = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const [achieversModalOpen, setAchieversModalOpen] = useState(false);
+  const isSuperAdmin = user?.role === 'admin';
 
   const { data: studentCount = 0, isLoading: loading } = useQuery({
     queryKey: ['admin-student-count'],
@@ -21,9 +28,9 @@ const AdminDashboardHome = () => {
   });
 
   const quickActions = [
-    { label: 'New admission', desc: 'Enroll student', path: '/admission', icon: FileText },
+    ...(isSuperAdmin ? [{ label: 'New admission', desc: 'Enroll student', path: '/admission', icon: FileText }] : []),
     { label: 'Student directory', desc: 'Profiles & calls', path: '/students', icon: Users },
-    { label: 'Fees & UPI review', desc: 'Verify UTRs', path: '/fees', icon: CreditCard },
+    ...(isSuperAdmin ? [{ label: 'Fees & UPI review', desc: 'Verify UTRs', path: '/fees', icon: CreditCard }] : []),
     { label: 'Record marks', desc: 'Tests & grades', path: '/marks', icon: GraduationCap },
     { label: 'Assign homework', desc: 'Drive links', path: '/homework', icon: BookOpen },
   ];
@@ -46,10 +53,23 @@ const AdminDashboardHome = () => {
               </p>
             </div>
           </div>
-          <Button onClick={() => navigate('/admission')} className="gap-2 w-full sm:w-auto">
-            Add new student
-            <ArrowRight className="h-4 w-4" />
-          </Button>
+          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setAchieversModalOpen(true)}
+              className="gap-2 w-full sm:w-auto"
+            >
+              <Trophy className="h-4 w-4 text-primary" />
+              Manage achievers
+            </Button>
+            {isSuperAdmin && (
+              <Button onClick={() => navigate('/admission')} className="gap-2 w-full sm:w-auto">
+                Add new student
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
         </div>
       </Card>
 
@@ -164,6 +184,14 @@ const AdminDashboardHome = () => {
           </CardContent>
         </Card>
       </div>
+
+      {/* Pending Online Admission Inquiries */}
+      <AdminInquiriesPanel />
+
+      <AdminAchieversModal
+        isOpen={achieversModalOpen}
+        onClose={() => setAchieversModalOpen(false)}
+      />
     </div>
   );
 };

@@ -16,16 +16,18 @@ const AdminLayout = () => {
     navigate('/login');
   };
 
+  const isSuperAdmin = user?.role === 'admin';
+
   const adminNavItems = [
     { id: 'home', label: 'Home', path: '/admin-dashboard', icon: Home },
-    { id: 'admission', label: 'Admission', path: '/admission', icon: FileText },
+    ...(isSuperAdmin ? [{ id: 'admission', label: 'Admission', path: '/admission', icon: FileText }] : []),
     { id: 'students', label: 'Students', path: '/students', icon: Users },
     { id: 'homework', label: 'Homework', path: '/homework', icon: BookOpen },
     { id: 'marks', label: 'Marks', path: '/marks', icon: GraduationCap },
-    { id: 'fees', label: 'Fees', path: '/fees', icon: CreditCard },
+    ...(isSuperAdmin ? [{ id: 'fees', label: 'Fees', path: '/fees', icon: CreditCard }] : []),
     { id: 'documents', label: 'Documents', path: '/documents', icon: Upload },
     { id: 'quizzes', label: 'Quizzes', path: '/quizzes', icon: CheckCircle2 },
-    { id: 'settings', label: 'Settings', path: '/settings', icon: Settings },
+    ...(isSuperAdmin ? [{ id: 'settings', label: 'Settings', path: '/settings', icon: Settings }] : []),
     { id: 'logout', label: 'Logout', icon: LogOut },
   ];
 
@@ -49,8 +51,8 @@ const AdminLayout = () => {
       items={adminNavItems}
       activeId={activeAdminId}
       onNavChange={handleAdminNavChange}
-      userName={user?.name || 'Admin'}
-      userSubtitle="Administrator"
+      userName={user?.name || (user?.role === 'teacher' ? 'Teacher' : 'Super Admin')}
+      userSubtitle={user?.role === 'teacher' ? 'Teacher' : 'Super Admin'}
       headerActions={<AdminNotificationDialog />}
       transitionKey={location.pathname}
     >

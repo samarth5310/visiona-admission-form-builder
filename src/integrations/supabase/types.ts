@@ -9,6 +9,78 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      achievers: {
+        Row: {
+          created_at: string
+          exam_name: string
+          id: string
+          image_path: string
+          rank_or_score: string | null
+          student_name: string
+          year: number | null
+        }
+        Insert: {
+          created_at?: string
+          exam_name: string
+          id?: string
+          image_path: string
+          rank_or_score?: string | null
+          student_name: string
+          year?: number | null
+        }
+        Update: {
+          created_at?: string
+          exam_name?: string
+          id?: string
+          image_path?: string
+          rank_or_score?: string | null
+          student_name?: string
+          year?: number | null
+        }
+        Relationships: []
+      }
+      admission_inquiries: {
+        Row: {
+          city: string | null
+          contact_number: string
+          created_at: string
+          current_class: string
+          id: string
+          notes: string | null
+          parent_name: string
+          residency_type: string | null
+          status: string
+          student_name: string
+          target_exam: string | null
+        }
+        Insert: {
+          city?: string | null
+          contact_number: string
+          created_at?: string
+          current_class: string
+          id?: string
+          notes?: string | null
+          parent_name: string
+          residency_type?: string | null
+          status?: string
+          student_name: string
+          target_exam?: string | null
+        }
+        Update: {
+          city?: string | null
+          contact_number?: string
+          created_at?: string
+          current_class?: string
+          id?: string
+          notes?: string | null
+          parent_name?: string
+          residency_type?: string | null
+          status?: string
+          student_name?: string
+          target_exam?: string | null
+        }
+        Relationships: []
+      }
       application_documents: {
         Row: {
           application_id: string
@@ -530,6 +602,10 @@ export type Database = {
         Args: Record<string, never>
         Returns: boolean
       }
+      get_staff_role: {
+        Args: Record<string, never>
+        Returns: string | null
+      }
       get_student_leaderboard: {
         Args: Record<string, never>
         Returns: {
@@ -542,6 +618,12 @@ export type Database = {
       is_admin_user: {
         Args: Record<string, never>
         Returns: boolean
+      }
+      staff_email_by_mobile: {
+        Args: {
+          input_mobile: string
+        }
+        Returns: string | null
       }
       student_login_lookup: {
         Args: {

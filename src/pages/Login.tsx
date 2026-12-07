@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
+import { supabase } from '@/integrations/supabase/client';
 import { Lock, Mail, ArrowLeft, Shield, Sun, Moon } from 'lucide-react';
 
 const Login = () => {
@@ -25,12 +26,29 @@ const Login = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!email.trim() || !password.trim()) {
+    const trimmed = email.trim();
+    if (!trimmed || !password.trim()) {
       return;
     }
 
     setIsLoggingIn(true);
-    const success = await login(email.trim(), password);
+    let loginEmail = trimmed;
+
+    if (!trimmed.includes('@')) {
+      const digits = trimmed.replace(/\D/g, '');
+      const { data: resolvedEmail, error: lookupError } = await supabase.rpc(
+        'staff_email_by_mobile',
+        { input_mobile: trimmed }
+      );
+
+      if (!lookupError && resolvedEmail) {
+        loginEmail = resolvedEmail;
+      } else if (digits) {
+        loginEmail = `${digits}@staff.visiona.edu`;
+      }
+    }
+
+    const success = await login(loginEmail, password);
 
     if (success) {
       navigate('/students', { replace: true });
@@ -79,10 +97,10 @@ const Login = () => {
               </div>
               <div>
                 <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface">
-                  Admin portal sign in
+                  Admin / Teacher sign in
                 </h1>
                 <p className="text-sm text-on-surface-variant mt-1">
-                  Sign in with your verified administrator email
+                  Sign in with your verified staff email or mobile number
                 </p>
               </div>
             </div>
@@ -91,14 +109,14 @@ const Login = () => {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="email" className="text-xs font-bold text-on-surface">
-                  Email address
+                  Email or mobile number
                 </Label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-on-surface-variant" />
                   <Input
                     id="email"
-                    type="email"
-                    placeholder="admin@visiona.com"
+                    type="text"
+                    placeholder="admin@visiona.com or mobile number"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="pl-10 h-11"

@@ -5,17 +5,25 @@ import BrandLoader from '@/components/BrandLoader';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
+  allowedRoles?: Array<'admin' | 'teacher'>;
 }
 
-const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
+const ProtectedRoute = ({
+  children,
+  allowedRoles = ['admin', 'teacher'],
+}: ProtectedRouteProps) => {
   const { user, isLoading } = useAuth();
 
   if (isLoading) {
     return <BrandLoader fullScreen label="Verifying session…" />;
   }
 
-  if (!user || user.role !== 'admin') {
+  if (!user || (user.role !== 'admin' && user.role !== 'teacher')) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (!allowedRoles.includes(user.role)) {
+    return <Navigate to="/admin-dashboard" replace />;
   }
 
   return <>{children}</>;

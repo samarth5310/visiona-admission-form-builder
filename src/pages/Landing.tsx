@@ -20,21 +20,33 @@ import {
   QrCode,
   Sparkles,
 } from 'lucide-react';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 
 const Landing = () => {
   const navigate = useNavigate();
   const { isDarkMode, toggleTheme } = useTheme();
+  const { toast } = useToast();
   const [language, setLanguage] = useState<'en' | 'kn'>('kn');
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [inquiryOpen, setInquiryOpen] = useState(false);
+  const [inquirySubmitting, setInquirySubmitting] = useState(false);
+  const [inquirySubmitted, setInquirySubmitted] = useState(false);
+  const [inquiry, setInquiry] = useState({
+    student_name: '',
+    parent_name: '',
+    contact_number: '',
+    current_class: '4th',
+    target_exam: 'Navodaya',
+    residency_type: 'non_residential',
+    city: '',
+    notes: '',
+  });
 
   useEffect(() => {
     const intervalId = setInterval(() => {
@@ -134,7 +146,52 @@ const Landing = () => {
   };
 
   const handleRegistrationClick = () => {
-    window.open('https://docs.google.com/forms/d/e/1FAIpQLSefz-O35rbTmnlsXO_NIR-DAmcUBNybSwwqZYx2zND36Uq6Vw/viewform', '_blank');
+    setInquirySubmitted(false);
+    setInquiryOpen(true);
+  };
+
+  const handleInquirySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanPhone = inquiry.contact_number.replace(/\D/g, '');
+    if (!inquiry.student_name.trim() || !inquiry.parent_name.trim() || cleanPhone.length !== 10) {
+      toast({
+        title: 'Invalid Details',
+        description: 'Enter student name, parent name, and a valid 10-digit mobile number.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setInquirySubmitting(true);
+    try {
+      const { error } = await supabase.from('admission_inquiries').insert({
+        student_name: inquiry.student_name.trim(),
+        parent_name: inquiry.parent_name.trim(),
+        contact_number: cleanPhone,
+        current_class: inquiry.current_class,
+        target_exam: inquiry.target_exam,
+        residency_type: inquiry.residency_type,
+        city: inquiry.city.trim() || null,
+        notes: inquiry.notes.trim() || null,
+        status: 'pending',
+      });
+
+      if (error) throw error;
+
+      setInquirySubmitted(true);
+      toast({
+        title: 'Inquiry Submitted',
+        description: 'Our academy office will contact you shortly!',
+      });
+    } catch (err) {
+      toast({
+        title: 'Submission Failed',
+        description: err instanceof Error ? err.message : 'Please try again or contact via WhatsApp.',
+        variant: 'destructive',
+      });
+    } finally {
+      setInquirySubmitting(false);
+    }
   };
 
   const handlePayNowClick = () => {
@@ -680,6 +737,159 @@ const Landing = () => {
           WhatsApp
         </Button>
       </div>
+      {/* Built-in Admission Inquiry Dialog */}
+      <Dialog open={inquiryOpen} onOpenChange={setInquiryOpen}>
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] sm:max-w-lg max-h-[88svh] overflow-y-auto rounded-[16px] p-5 sm:p-6">
+          <DialogHeader>
+            <DialogTitle className="font-headline text-2xl text-on-surface">
+              Admission Inquiry & Registration
+            </DialogTitle>
+            <DialogDescription>
+              Submit your child&apos;s details directly to Visiona Education Academy.
+            </DialogDescription>
+          </DialogHeader>
+
+          {inquirySubmitted ? (
+            <div className="py-6 text-center space-y-4">
+              <div className="mx-auto w-12 h-12 rounded-full bg-success-container text-success-on-container flex items-center justify-center">
+                <CheckCircle2 className="h-6 w-6" />
+              </div>
+              <div>
+                <h3 className="font-headline text-xl font-bold text-on-surface">
+                  Thank you, {inquiry.parent_name}!
+                </h3>
+                <p className="text-sm text-on-surface-variant mt-1">
+                  Admission inquiry for <strong>{inquiry.student_name}</strong> has been received. Our office will call <strong>+91 {inquiry.contact_number}</strong> shortly.
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2 justify-center pt-2">
+                <Button variant="outline" onClick={() => handleWhatsAppClick('7349420496')}>
+                  Message on WhatsApp
+                </Button>
+                <Button onClick={() => setInquiryOpen(false)}>Done</Button>
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleInquirySubmit} className="space-y-3.5 pt-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="inq-student">Student Name *</Label>
+                  <Input
+                    id="inq-student"
+                    value={inquiry.student_name}
+                    onChange={(e) => setInquiry((p) => ({ ...p, student_name: e.target.value }))}
+                    placeholder="Enter student name"
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="inq-parent">Parent / Guardian Name *</Label>
+                  <Input
+                    id="inq-parent"
+                    value={inquiry.parent_name}
+                    onChange={(e) => setInquiry((p) => ({ ...p, parent_name: e.target.value }))}
+                    placeholder="Enter parent name"
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="inq-phone">Mobile Number *</Label>
+                  <Input
+                    id="inq-phone"
+                    type="tel"
+                    maxLength={10}
+                    value={inquiry.contact_number}
+                    onChange={(e) =>
+                      setInquiry((p) => ({
+                        ...p,
+                        contact_number: e.target.value.replace(/\D/g, ''),
+                      }))
+                    }
+                    placeholder="10-digit mobile"
+                    className="font-numeric"
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>Current Class *</Label>
+                  <Select
+                    value={inquiry.current_class}
+                    onValueChange={(v) => setInquiry((p) => ({ ...p, current_class: v }))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="3rd">3rd Standard</SelectItem>
+                      <SelectItem value="4th">4th Standard</SelectItem>
+                      <SelectItem value="5th">5th Standard</SelectItem>
+                      <SelectItem value="6th">6th Standard</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label>Target Entrance Exam</Label>
+                  <Select
+                    value={inquiry.target_exam}
+                    onValueChange={(v) => setInquiry((p) => ({ ...p, target_exam: v }))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Navodaya">Navodaya</SelectItem>
+                      <SelectItem value="Sainik">Sainik</SelectItem>
+                      <SelectItem value="Morarji">Morarji</SelectItem>
+                      <SelectItem value="Kittur">Kittur</SelectItem>
+                      <SelectItem value="RMS">RMS</SelectItem>
+                      <SelectItem value="Alvas">Alvas</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label>Preferred Stay Type</Label>
+                  <Select
+                    value={inquiry.residency_type}
+                    onValueChange={(v) => setInquiry((p) => ({ ...p, residency_type: v }))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="non_residential">Non-Residential (Day)</SelectItem>
+                      <SelectItem value="residential">Residential (Hostel)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="inq-city">City / Village</Label>
+                <Input
+                  id="inq-city"
+                  value={inquiry.city}
+                  onChange={(e) => setInquiry((p) => ({ ...p, city: e.target.value }))}
+                  placeholder="E.g. Vidyagiri, Bagalkot"
+                />
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setInquiryOpen(false)}
+                  className="sm:flex-1"
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={inquirySubmitting} className="sm:flex-1">
+                  {inquirySubmitting ? 'Submitting…' : 'Submit Inquiry'}
+                </Button>
+              </div>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

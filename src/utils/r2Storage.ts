@@ -122,3 +122,39 @@ export async function fetchStudentVaultDocuments(
 
   return Array.isArray(data?.documents) ? data.documents : [];
 }
+
+export interface DynamicAchiever {
+  id: string;
+  student_name: string;
+  exam_name: string;
+  rank_or_score: string | null;
+  year: number | null;
+  image_path: string;
+  image_url: string;
+  created_at: string;
+}
+
+/**
+ * Fetches publicly visible achiever gallery records with signed Cloudflare R2 photo URLs.
+ */
+export async function fetchPublicAchievers(): Promise<DynamicAchiever[]> {
+  const { data, error } = await supabase.functions.invoke("r2-storage", {
+    body: { action: "sign_public_achievers" },
+  });
+
+  if (error || !Array.isArray(data?.achievers)) {
+    return [];
+  }
+
+  return data.achievers;
+}
+
+/**
+ * Deletes an R2 object (Admin/Staff only).
+ */
+export async function deleteR2Object(path: string): Promise<void> {
+  if (!isR2Path(path)) return;
+  await supabase.functions.invoke("r2-storage", {
+    body: { action: "delete", path },
+  });
+}

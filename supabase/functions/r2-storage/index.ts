@@ -302,7 +302,7 @@ async function verifyAdminCaller(req: Request): Promise<boolean> {
     .from("authorized_users")
     .select("id, role")
     .eq("id", user.id)
-    .eq("role", "admin")
+    .in("role", ["admin", "teacher"])
     .limit(1);
 
   if (adminRows && adminRows.length > 0) return true;
@@ -425,6 +425,56 @@ serve(async (req: Request) => {
       );
 
       return new Response(JSON.stringify({ urls }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (action === "sign_public_achievers") {
+      const supabaseUrl = Deno.env.get("SUPABASE_URL");
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if (!supabaseUrl || !serviceKey) {
+        return new Response(JSON.stringify({ achievers: [] }), {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const adminClient = createClient(supabaseUrl, serviceKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+
+      const { data: rows, error: err } = await adminClient
+        .from("achievers")
+        .select("id, student_name, exam_name, rank_or_score, year, image_path, created_at")
+        .order("year", { ascending: false })
+        .order("created_at", { ascending: false });
+
+      if (err) {
+        return new Response(JSON.stringify({ achievers: [] }), {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const achievers = await Promise.all(
+        (rows || []).map(async (row) => {
+          const isR2 = typeof row.image_path === "string" && row.image_path.startsWith("r2:");
+          let imageUrl = "";
+          if (isR2) {
+            const clean = sanitizeObjectPath(row.image_path);
+            if (clean) imageUrl = await createPresignedGetUrl(cfg, clean, 3600);
+          } else {
+            imageUrl = row.image_path || "";
+          }
+          return {
+            ...row,
+            image_url: imageUrl,
+          };
+        })
+      );
+
+      return new Response(JSON.stringify({ achievers }), {
         status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

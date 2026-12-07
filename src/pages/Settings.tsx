@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { Settings as SettingsIcon, Save, Building2, Smartphone, Calendar, Cloud } from 'lucide-react';
+import { Settings as SettingsIcon, Save, Building2, Smartphone, Calendar, Cloud, Shield } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { ACADEMY_CONFIG, getAcademicYear } from '@/config/academy';
@@ -92,6 +92,37 @@ const Settings = () => {
     } finally {
       setSaving(false);
     }
+  };
+
+  const { data: staffUsers = [], refetch: refetchStaff } = useQuery({
+    queryKey: ['authorized-users-list'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('authorized_users')
+        .select('id, email, name, role, is_active')
+        .order('created_at', { ascending: true });
+      if (error) return [];
+      return data || [];
+    },
+  });
+
+  const handleToggleStaffRole = async (staffId: string, currentRole: string) => {
+    const nextRole = currentRole === 'admin' ? 'teacher' : 'admin';
+    const { error } = await supabase
+      .from('authorized_users')
+      .update({ role: nextRole })
+      .eq('id', staffId);
+
+    if (error) {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+      return;
+    }
+
+    toast({
+      title: 'Role Updated',
+      description: `Changed staff access to ${nextRole === 'admin' ? 'Super Admin' : 'Teacher'}.`,
+    });
+    await refetchStaff();
   };
 
   if (isLoading) {
@@ -219,6 +250,47 @@ const Settings = () => {
             <p className="font-numeric text-xs text-on-surface-variant">
               Bucket: visiona-documents
             </p>
+          </Card>
+
+          <Card className="p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                Staff Roles
+              </span>
+              <Shield className="h-4 w-4 text-tertiary" />
+            </div>
+            {staffUsers.length === 0 ? (
+              <p className="text-xs text-on-surface-variant">
+                No staff accounts found in authorized_users.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {staffUsers.map((staff: any) => (
+                  <div
+                    key={staff.id}
+                    className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-outline-variant bg-surface-container-low"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-on-surface truncate">
+                        {staff.name || staff.email}
+                      </p>
+                      <p className="text-[11px] text-on-surface-variant truncate">
+                        {staff.email}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={staff.role === 'admin' ? 'default' : 'outline'}
+                      onClick={() => void handleToggleStaffRole(staff.id, staff.role)}
+                      className="h-7 px-2.5 text-[11px] shrink-0"
+                    >
+                      {staff.role === 'admin' ? 'Super Admin' : 'Teacher'}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
           </Card>
         </div>
       </div>

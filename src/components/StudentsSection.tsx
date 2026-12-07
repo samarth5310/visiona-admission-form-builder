@@ -17,6 +17,7 @@ import BrandLoader from './BrandLoader';
 import { resolveDocumentUrls } from '@/utils/r2Storage';
 import { downloadCsv } from '@/utils/csvExport';
 import { downloadStudentIdCardPdf, downloadAdmitCardPdf } from '@/utils/studentCardsPdf';
+import { downloadReportCardPdf, ReportCardMarkEntry } from '@/utils/reportCardPdf';
 
 interface Student {
   id: string;
@@ -310,6 +311,57 @@ const StudentsSection = () => {
   const handleCloseWhatsApp = () => {
     setShowWhatsAppModal(false);
     setSelectedStudent(null);
+  };
+
+  const handleDownloadStudentReportCard = async (student: Student) => {
+    try {
+      const [marksRes, quizRes] = await Promise.all([
+        supabase
+          .from('student_marks')
+          .select('test_name, subject, marks_obtained, total_marks, test_date')
+          .eq('student_id', student.id)
+          .order('test_date', { ascending: false }),
+        supabase
+          .from('student_quiz_results')
+          .select('attempt_number, exam_type, score, total_questions, quiz_data, created_at')
+          .eq('student_id', student.id)
+          .order('created_at', { ascending: false }),
+      ]);
+
+      const baseMarks: ReportCardMarkEntry[] = marksRes.data || [];
+      const existingKeys = new Set(
+        baseMarks.map((m) => `${m.test_name.toLowerCase()}|${m.subject.toLowerCase()}|${m.total_marks}`)
+      );
+
+      const mockEntries: ReportCardMarkEntry[] = [];
+      (quizRes.data || []).forEach((q: any) => {
+        if (!q.total_questions || q.total_questions <= 0) return;
+        const baseTitle = q.quiz_data?.title || 'Timed Mock Test';
+        const testName = `${baseTitle} (Mock #${q.attempt_number || 1})`;
+        const subject = q.quiz_data?.subject || q.exam_type || 'Practice Test';
+        const dedupeKey = `${testName.toLowerCase()}|${subject.toLowerCase()}|${q.total_questions}`;
+        if (existingKeys.has(dedupeKey)) return;
+        mockEntries.push({
+          test_name: testName,
+          subject,
+          marks_obtained: q.score,
+          total_marks: q.total_questions,
+          test_date: (q.created_at || new Date().toISOString()).slice(0, 10),
+        });
+      });
+
+      const combined = [...baseMarks, ...mockEntries].sort(
+        (a, b) => new Date(b.test_date).getTime() - new Date(a.test_date).getTime()
+      );
+
+      await downloadReportCardPdf(student, combined);
+    } catch {
+      toast({
+        title: 'Report Card Error',
+        description: 'Could not generate report card PDF.',
+        variant: 'destructive',
+      });
+    }
   };
 
   const resetNewStudentForm = () => {
@@ -976,6 +1028,15 @@ const StudentsSection = () => {
                         >
                           <FileCheck className="h-3 w-3" />
                           Admit Card
+                        </Button>
+                        <Button
+                          onClick={() => void handleDownloadStudentReportCard(student)}
+                          size="sm"
+                          variant="outline"
+                          className="col-span-2 w-full flex items-center justify-center gap-1.5 text-[10px] h-7"
+                        >
+                          <Download className="h-3 w-3" />
+                          Progress Report Card (PTM PDF)
                         </Button>
                       </div>
                     </CardContent>

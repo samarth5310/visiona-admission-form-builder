@@ -7,7 +7,7 @@ interface AuthUser {
   id: string;
   email?: string;
   name: string;
-  role: string;
+  role: 'admin' | 'teacher';
 }
 
 interface AuthContextType {
@@ -19,26 +19,27 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-function toAuthUser(session: Session): AuthUser {
+function toAuthUser(session: Session, role: 'admin' | 'teacher'): AuthUser {
   return {
     id: session.user.id,
     email: session.user.email,
-    name: session.user.user_metadata?.name || 'Admin',
-    role: 'admin',
+    name: session.user.user_metadata?.name || (role === 'teacher' ? 'Teacher' : 'Admin'),
+    role,
   };
 }
 
 /**
- * Verifies admin privilege using JWT claims first (zero network/lock overhead),
- * falling back to the `is_admin_user` RPC with a short timeout outside auth locks.
+ * Resolves staff role (`'admin' | 'teacher'`) using JWT claims first,
+ * falling back to `get_staff_role` / `is_admin_user` RPC outside auth locks.
  */
-async function verifyAdminAccess(session: Session): Promise<boolean> {
-  if (session.user.app_metadata?.role === 'admin') {
-    return true;
+async function verifyStaffRole(session: Session): Promise<'admin' | 'teacher' | null> {
+  const claimRole = session.user.app_metadata?.role;
+  if (claimRole === 'admin' || claimRole === 'teacher') {
+    return claimRole;
   }
 
   try {
-    const rpcPromise = supabase.rpc('is_admin_user');
+    const rpcPromise = supabase.rpc('get_staff_role');
     const timeoutPromise = new Promise<{ data: null; error: { message: string; code?: string } }>((resolve) =>
       setTimeout(() => resolve({ data: null, error: { message: 'timeout', code: 'TIMEOUT' } }), 2000)
     );
@@ -46,7 +47,8 @@ async function verifyAdminAccess(session: Session): Promise<boolean> {
     const { data, error } = await Promise.race([rpcPromise, timeoutPromise]);
 
     if (!error) {
-      return Boolean(data);
+      if (data === 'admin' || data === 'teacher') return data;
+      return null;
     }
 
     const isMissingOrTimeout =
@@ -55,16 +57,20 @@ async function verifyAdminAccess(session: Session): Promise<boolean> {
       error.message?.toLowerCase().includes('could not find the function');
 
     if (isMissingOrTimeout) {
+      // Backward compatibility before 20261207 migration is applied
+      const { data: isAdmin } = await supabase.rpc('is_admin_user');
+      if (isAdmin === true) return 'admin';
       const explicitRole =
         session.user.app_metadata?.role || session.user.user_metadata?.role;
-      return explicitRole ? explicitRole === 'admin' : true;
+      if (explicitRole === 'teacher') return 'teacher';
+      return explicitRole ? (explicitRole === 'admin' ? 'admin' : null) : 'admin';
     }
 
-    console.error('Admin verification RPC failed:', error);
-    return false;
+    console.error('Staff verification RPC failed:', error);
+    return null;
   } catch (err) {
-    console.error('Admin verification error:', err);
-    return false;
+    console.error('Staff verification error:', err);
+    return null;
   }
 }
 
@@ -82,10 +88,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         if (!active) return;
 
         if (session?.user) {
-          const isAdmin = await verifyAdminAccess(session);
+          const staffRole = await verifyStaffRole(session);
           if (!active) return;
-          if (isAdmin) {
-            setUser(toAuthUser(session));
+          if (staffRole) {
+            setUser(toAuthUser(session, staffRole));
           } else {
             await supabase.auth.signOut();
             setUser(null);
@@ -116,8 +122,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         return;
       }
 
-      if (session.user.app_metadata?.role === 'admin') {
-        setUser(toAuthUser(session));
+      const claimRole = session.user.app_metadata?.role;
+      if (claimRole === 'admin' || claimRole === 'teacher') {
+        setUser(toAuthUser(session, claimRole));
         setIsLoading(false);
         return;
       }
@@ -125,10 +132,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       // Defer RPC check outside the auth lock callback.
       setTimeout(() => {
         if (!active) return;
-        void verifyAdminAccess(session).then(async (isAdmin) => {
+        void verifyStaffRole(session).then(async (staffRole) => {
           if (!active) return;
-          if (isAdmin) {
-            setUser(toAuthUser(session));
+          if (staffRole) {
+            setUser(toAuthUser(session, staffRole));
           } else {
             await supabase.auth.signOut();
             setUser(null);
@@ -162,22 +169,22 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
 
       if (data.session) {
-        const authorized = await verifyAdminAccess(data.session);
-        if (!authorized) {
+        const staffRole = await verifyStaffRole(data.session);
+        if (!staffRole) {
           await supabase.auth.signOut();
           setUser(null);
           toast({
             title: "Access Denied",
-            description: "Your account does not have administrator privileges.",
+            description: "Your account does not have staff privileges.",
             variant: "destructive",
           });
           return false;
         }
 
-        setUser(toAuthUser(data.session));
+        setUser(toAuthUser(data.session, staffRole));
         toast({
           title: "Login Successful",
-          description: "Welcome back!",
+          description: `Welcome back (${staffRole === 'teacher' ? 'Teacher' : 'Super Admin'})!`,
         });
         return true;
       }
