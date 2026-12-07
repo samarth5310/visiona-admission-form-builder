@@ -39,6 +39,7 @@ import {
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { downloadCsv } from '@/utils/csvExport';
+import { saveBlobFile } from '@/utils/mobileDownload';
 
 interface MockQuestion {
   question: string;
@@ -270,14 +271,7 @@ const AdminQuizManagement = () => {
     const blob = new Blob([JSON.stringify(SAMPLE_MOCK_JSON, null, 2)], {
       type: 'application/json;charset=utf-8',
     });
-    const objUrl = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = objUrl;
-    a.download = 'visiona-mock-test-template.json';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(objUrl);
+    void saveBlobFile(blob, 'visiona-mock-test-template.json');
   };
 
   const handleJsonUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {

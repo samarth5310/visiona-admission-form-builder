@@ -9,6 +9,7 @@ import html2canvas from 'html2canvas';
 import { useToast } from '@/hooks/use-toast';
 import { ACADEMY_CONFIG, getAcademicYear } from '@/config/academy';
 import { uploadDocumentToStorage } from '@/utils/r2Storage';
+import { saveBlobFile } from '@/utils/mobileDownload';
 
 interface PDFPreviewProps {
   formData: any;
@@ -175,16 +176,9 @@ const PDFPreview: React.FC<PDFPreviewProps> = ({ formData }) => {
       const publicUrl = await savePDFToStorage(pdfBlob);
       setPdfUrl(publicUrl);
 
-      // Also trigger download
+      // Trigger device download / mobile share sheet
       const fileName = `${formData.fullName || 'Student'}_Application_Form.pdf`;
-      const url = URL.createObjectURL(pdfBlob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      await saveBlobFile(pdfBlob, fileName);
 
       toast({
         title: "Success!",

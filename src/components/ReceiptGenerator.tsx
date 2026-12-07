@@ -5,6 +5,7 @@ import { Receipt } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { ACADEMY_CONFIG } from "@/config/academy";
+import { saveBlobFile } from "@/utils/mobileDownload";
 
 interface Student {
     id: string;
@@ -195,7 +196,7 @@ const ReceiptGenerator = ({ student, disabled }: ReceiptGeneratorProps) => {
             doc.text('AUTHORISED SIGNATURE', 172.5, 139, { align: 'center' });
 
             const filename = `${student.full_name.split(' ')[0]}_Receipt.pdf`;
-            doc.save(filename);
+            await saveBlobFile(doc.output('blob'), filename);
 
             toast({
                 title: "Receipt Downloaded",

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { FolderOpen, ExternalLink, Download, FileText, Image as ImageIcon, ShieldCheck, AlertCircle } from 'lucide-react';
 import { fetchStudentVaultDocuments, StudentVaultDocument } from '@/utils/r2Storage';
+import { saveRemoteFile } from '@/utils/mobileDownload';
 import BrandLoader from './BrandLoader';
 
 interface StudentDocumentsProps {
@@ -127,12 +128,14 @@ const StudentDocuments = ({ studentData }: StudentDocumentsProps) => {
                             View
                           </Button>
                         </a>
-                        <a href={doc.url} download={doc.file_name} target="_blank" rel="noopener noreferrer">
-                          <Button size="sm" className="h-8 text-xs gap-1.5">
-                            <Download className="h-3.5 w-3.5" />
-                            Download
-                          </Button>
-                        </a>
+                        <Button
+                          size="sm"
+                          onClick={() => void saveRemoteFile(doc.url!, doc.file_name)}
+                          className="h-8 text-xs gap-1.5"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          Download
+                        </Button>
                       </div>
                     )}
                   </div>

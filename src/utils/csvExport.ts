@@ -1,3 +1,5 @@
+import { saveBlobFile } from '@/utils/mobileDownload';
+
 /**
  * Escapes a single CSV cell per RFC 4180 while guarding against spreadsheet formula injection.
  */
@@ -12,7 +14,7 @@ function escapeCsvCell(value: string | number | boolean | null | undefined): str
 
 /**
  * Generates and downloads a UTF-8 BOM CSV file so currency symbols (`₹`) and Kannada
- * text render cleanly in Excel and Google Sheets.
+ * text render cleanly in Excel, Google Sheets, and native mobile devices.
  */
 export function downloadCsv(
   filename: string,
@@ -29,12 +31,6 @@ export function downloadCsv(
     type: 'text/csv;charset=utf-8;',
   });
 
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename.endsWith('.csv') ? filename : `${filename}.csv`;
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  URL.revokeObjectURL(url);
+  const safeFilename = filename.endsWith('.csv') ? filename : `${filename}.csv`;
+  void saveBlobFile(blob, safeFilename);
 }

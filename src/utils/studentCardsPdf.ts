@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import jsPDF from 'jspdf';
 import { QRCodeCanvas } from 'qrcode.react';
 import { ACADEMY_CONFIG, getAcademicYear } from '@/config/academy';
+import { saveBlobFile } from '@/utils/mobileDownload';
 
 export interface PrintableStudentCardInfo {
   id: string;
@@ -184,7 +185,7 @@ export async function downloadStudentIdCardPdf(student: PrintableStudentCardInfo
   doc.text('Principal / Authorised Sign', 99, 61.5, { align: 'right' });
 
   const safeName = student.full_name.replace(/[^a-zA-Z0-9]/g, '_');
-  doc.save(`${safeName}_ID_Card.pdf`);
+  await saveBlobFile(doc.output('blob'), `${safeName}_ID_Card.pdf`);
 }
 
 /**
@@ -320,5 +321,5 @@ export async function downloadAdmitCardPdf(
   doc.text('Controller of Examinations', 172.5, 138, { align: 'center' });
 
   const safeName = student.full_name.replace(/[^a-zA-Z0-9]/g, '_');
-  doc.save(`${safeName}_Admit_Card.pdf`);
+  await saveBlobFile(doc.output('blob'), `${safeName}_Admit_Card.pdf`);
 }
