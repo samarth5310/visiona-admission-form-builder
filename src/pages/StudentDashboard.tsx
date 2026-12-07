@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { BookOpen, CreditCard, GraduationCap, Home, DollarSign, BellRing, CheckCircle2, FolderOpen, LogOut } from 'lucide-react';
+import { BookOpen, CreditCard, GraduationCap, Home, DollarSign, BellRing, CheckCircle2, FolderOpen, LogOut, Pin } from 'lucide-react';
 import StudentHomework from '@/components/StudentHomework';
 import StudentMarks from '@/components/StudentMarks';
 import StudentFeeDetails from '@/components/StudentFeeDetails';
@@ -40,6 +40,24 @@ const StudentDashboard = () => {
         total: feeData?.total_fees || 0,
         paid: feeData?.paid_amount || 0,
       };
+    },
+  });
+
+  const { data: announcements = [] } = useQuery({
+    queryKey: ['student-announcements', studentData?.class],
+    enabled: Boolean(studentData),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('announcements')
+        .select('*')
+        .eq('is_active', true)
+        .order('is_pinned', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(20);
+      if (error || !data) return [];
+      return data.filter(
+        (item) => item.target_class === 'All' || item.target_class === studentData?.class
+      );
     },
   });
 
@@ -112,9 +130,9 @@ const StudentDashboard = () => {
                     <BellRing className="h-6 w-6" />
                   </div>
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">New notices</p>
+                    <p className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Notice board</p>
                     <h3 className="font-numeric text-3xl font-bold text-on-surface">
-                      {filteredNotifications.length}
+                      {announcements.length + filteredNotifications.length}
                     </h3>
                     <p className="text-xs text-secondary mt-0.5 font-bold">From Academy Office</p>
                   </div>
@@ -164,28 +182,71 @@ const StudentDashboard = () => {
 
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between pb-3">
-                  <CardTitle className="text-lg">Daily Notice</CardTitle>
-                  <Button variant="ghost" size="sm" className="text-primary p-0 h-auto">See all</Button>
+                  <CardTitle className="text-lg">Notice Board</CardTitle>
+                  <Badge variant="outline" className="font-numeric text-[11px]">
+                    {announcements.length + filteredNotifications.length} active
+                  </Badge>
                 </CardHeader>
-                <CardContent className="space-y-3 max-h-[300px] overflow-y-auto pr-2">
-                  {filteredNotifications.length === 0 ? (
+                <CardContent className="space-y-3 max-h-[340px] overflow-y-auto pr-2">
+                  {announcements.length === 0 && filteredNotifications.length === 0 ? (
                     <div className="p-4 text-center text-sm text-on-surface-variant rounded-[8px] border border-dashed border-outline-variant">
                       No new notices.
                     </div>
                   ) : (
-                    filteredNotifications.map((notification) => (
-                      <div key={notification.id} className="p-3 rounded-[8px] border border-outline-variant bg-surface-container-low">
-                        <div className="flex items-start justify-between gap-2 mb-1">
-                          <span className="text-xs font-bold uppercase tracking-wider text-primary">Notice</span>
-                          <span className="font-numeric text-[11px] text-on-surface-variant font-medium">
-                            {formatDistanceToNow(new Date(notification.created_at), { addSuffix: true })}
-                          </span>
+                    <>
+                      {announcements.map((item) => (
+                        <div
+                          key={item.id}
+                          className="p-3 rounded-[8px] border border-outline-variant bg-surface-container-low space-y-1"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <div className="flex items-center gap-1.5">
+                              {item.is_pinned && (
+                                <Badge variant="default" className="text-[10px] gap-1">
+                                  <Pin className="h-2.5 w-2.5" />
+                                  Pinned
+                                </Badge>
+                              )}
+                              <Badge
+                                variant={
+                                  item.category === 'Exam'
+                                    ? 'destructive'
+                                    : item.category === 'Holiday'
+                                      ? 'success'
+                                      : item.category === 'Syllabus'
+                                        ? 'secondary'
+                                        : 'outline'
+                                }
+                                className="text-[10px]"
+                              >
+                                {item.category}
+                              </Badge>
+                            </div>
+                            <span className="font-numeric text-[11px] text-on-surface-variant font-medium">
+                              {formatDistanceToNow(new Date(item.created_at), { addSuffix: true })}
+                            </span>
+                          </div>
+                          <p className="text-xs font-bold text-on-surface">{item.title}</p>
+                          <p className="text-xs text-on-surface-variant leading-relaxed whitespace-pre-line">
+                            {item.message}
+                          </p>
                         </div>
-                        <p className="text-xs text-on-surface leading-relaxed">
-                          {notification.message}
-                        </p>
-                      </div>
-                    ))
+                      ))}
+
+                      {filteredNotifications.map((notification) => (
+                        <div key={notification.id} className="p-3 rounded-[8px] border border-outline-variant bg-surface-container-low">
+                          <div className="flex items-start justify-between gap-2 mb-1">
+                            <span className="text-xs font-bold uppercase tracking-wider text-primary">Alert</span>
+                            <span className="font-numeric text-[11px] text-on-surface-variant font-medium">
+                              {formatDistanceToNow(new Date(notification.created_at), { addSuffix: true })}
+                            </span>
+                          </div>
+                          <p className="text-xs text-on-surface leading-relaxed">
+                            {notification.message}
+                          </p>
+                        </div>
+                      ))}
+                    </>
                   )}
                 </CardContent>
               </Card>

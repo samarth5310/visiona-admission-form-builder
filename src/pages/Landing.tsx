@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useNavigate } from 'react-router-dom';
@@ -27,6 +28,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { fetchPublicAchievers } from "@/utils/r2Storage";
 
 const Landing = () => {
   const navigate = useNavigate();
@@ -96,6 +98,9 @@ const Landing = () => {
       viewOnMap: "View on Google Maps",
       adminLogin: "Admin portal",
       studentLogin: "Student portal",
+      successStoriesTitle: "Success Stories",
+      successStoriesSubtitle: "Record of successful admissions across prestigious schools and institutions",
+      viewAllResults: "View all results",
     },
     kn: {
       alert: "ಪ್ರಕಟಣೆ",
@@ -136,6 +141,9 @@ const Landing = () => {
       viewOnMap: "ಗೂಗಲ್ ಮ್ಯಾಪ್‌ನಲ್ಲಿ ವೀಕ್ಷಿಸಿ",
       adminLogin: "ನಿರ್ವಾಹಕ ಲಾಗಿನ್",
       studentLogin: "ವಿದ್ಯಾರ್ಥಿ ಲಾಗಿನ್",
+      successStoriesTitle: "ಯಶಸ್ಸಿನ ಕಥೆಗಳು",
+      successStoriesSubtitle: "ಪ್ರತಿಷ್ಠಿತ ಶಾಲೆಗಳು ಮತ್ತು ಸಂಸ್ಥೆಗಳಲ್ಲಿ ಯಶಸ್ವಿ ಪ್ರವೇಶಗಳ ದಾಖಲೆ",
+      viewAllResults: "ಎಲ್ಲಾ ಫಲಿತಾಂಶಗಳನ್ನು ವೀಕ್ಷಿಸಿ",
     },
   };
 
@@ -210,12 +218,50 @@ const Landing = () => {
     setLanguage(prev => prev === 'en' ? 'kn' : 'en');
   };
 
+  const { data: dynamicAchievers = [] } = useQuery({
+    queryKey: ['public-achievers'],
+    queryFn: fetchPublicAchievers,
+  });
+
   const slideshowImages = [
     "/lovable-uploads/a5e775c0-2c26-43b1-8921-be177ed88016.png",
     "/lovable-uploads/9335fc94-811f-47f9-8f36-45eceb0bc7e7.png",
     "/lovable-uploads/105cad00-0e0a-4155-b8b7-2bb9e04c81c7.png",
     "/lovable-uploads/3003146b-96f4-4648-bab3-a8c0203219c6.png"
   ];
+
+  const carouselItems = useMemo(() => {
+    const resultModules = import.meta.glob('/src/assets/results-nav/*.{png,jpg,jpeg,PNG,JPG,JPEG}', {
+      eager: true,
+      import: 'default',
+    }) as Record<string, string>;
+
+    const archiveUrls = Object.entries(resultModules)
+      .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
+      .map(([, url]) => url);
+
+    const dynamicItems = dynamicAchievers
+      .filter((a) => Boolean(a.image_url))
+      .map((a) => ({
+        src: a.image_url,
+        title: a.student_name,
+        subtitle: [a.exam_name, a.rank_or_score, a.year].filter(Boolean).join(' • '),
+      }));
+
+    const studentArchiveItems = archiveUrls.map((src, idx) => ({
+      src,
+      title: `Achiever #${idx + 1}`,
+      subtitle: '',
+    }));
+
+    const bannerItems = slideshowImages.map((src) => ({
+      src,
+      title: '',
+      subtitle: '',
+    }));
+
+    return [...dynamicItems, ...studentArchiveItems, ...bannerItems];
+  }, [dynamicAchievers]);
 
   const examBadges = ['Navodaya', 'Sainik', 'Morarji', 'Kittur', 'RMS', 'Alvas'];
 
@@ -543,25 +589,40 @@ const Landing = () => {
         <div className="max-w-7xl mx-auto px-4 md:px-5 lg:px-6">
           <div className="flex flex-col items-center text-center mb-10 gap-4">
             <div>
-              <h2 className="font-display-md text-on-surface mb-2">ಯಶಸ್ಸಿನ ಕಥೆಗಳು</h2>
+              <h2 className="font-display-md text-on-surface mb-2">{t.successStoriesTitle}</h2>
               <p className="text-sm sm:text-base text-on-surface-variant">
-                ಪ್ರತಿಷ್ಠಿತ ಶಾಲೆಗಳು ಮತ್ತು ಸಂಸ್ಥೆಗಳಲ್ಲಿ ಯಶಸ್ವಿ ಪ್ರವೇಶಗಳ ದಾಖಲೆ
+                {t.successStoriesSubtitle}
               </p>
             </div>
             <Button onClick={() => navigate('/results')} size="lg" className="gap-2">
-              View all results
+              {t.viewAllResults}
               <ArrowRight className="w-4 h-4" />
             </Button>
           </div>
 
           <Card className="overflow-hidden p-5 sm:p-6">
-            <div className="flex gap-5 animate-scroll-fast sm:animate-scroll hover:[animation-play-state:paused]">
-              {[...slideshowImages, ...slideshowImages].map((img, i) => (
+            <div
+              className="flex w-max gap-5 animate-scroll-fast sm:animate-scroll hover:[animation-play-state:paused]"
+              style={{ animationDuration: `${Math.max(24, carouselItems.length * 3)}s` }}
+            >
+              {[...carouselItems, ...carouselItems].map((item, i) => (
                 <div
-                  key={i}
-                  className="flex-shrink-0 w-60 aspect-[4/3] rounded-[12px] overflow-hidden border border-outline-variant relative"
+                  key={`${item.src}-${i}`}
+                  onClick={() => navigate('/results')}
+                  className="flex-shrink-0 w-44 sm:w-52 h-52 sm:h-60 rounded-[12px] overflow-hidden border border-outline-variant bg-surface-container-lowest p-1.5 relative cursor-pointer group"
                 >
-                  <img src={img} alt="Student Success" className="w-full h-full object-cover" />
+                  <img
+                    src={item.src}
+                    alt={item.title || 'Student Success'}
+                    className="w-full h-full object-contain rounded-[8px] group-hover:scale-105 transition-transform duration-300"
+                    loading="lazy"
+                  />
+                  {item.subtitle && (
+                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/45 to-transparent p-2.5 text-left">
+                      <p className="text-xs font-bold text-white truncate">{item.title}</p>
+                      <p className="text-[11px] text-white/80 truncate">{item.subtitle}</p>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ACADEMY_CONFIG, getAcademicYear } from '@/config/academy';
 import AdminAchieversModal from '@/components/AdminAchieversModal';
 import AdminInquiriesPanel from '@/components/AdminInquiriesPanel';
+import AdminNoticeBoardPanel from '@/components/AdminNoticeBoardPanel';
 import { useAuth } from '@/contexts/AuthContext';
 
 const AdminDashboardHome = () => {
@@ -187,6 +188,9 @@ const AdminDashboardHome = () => {
 
       {/* Pending Online Admission Inquiries */}
       <AdminInquiriesPanel />
+
+      {/* Student Notice Board Management */}
+      <AdminNoticeBoardPanel />
 
       <AdminAchieversModal
         isOpen={achieversModalOpen}

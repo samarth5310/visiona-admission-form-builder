@@ -359,6 +359,25 @@
   }
 }
 
+@keyframes carousel-scroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-scroll {
+  animation: carousel-scroll 45s linear infinite;
+  will-change: transform;
+}
+
+.animate-scroll-fast {
+  animation: carousel-scroll 30s linear infinite;
+  will-change: transform;
+}
+
 /* Custom Scrollbar Styles */
 @layer utilities {
   ::-webkit-scrollbar {

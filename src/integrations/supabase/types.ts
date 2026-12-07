@@ -81,6 +81,42 @@ export type Database = {
         }
         Relationships: []
       }
+      announcements: {
+        Row: {
+          category: string
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          is_pinned: boolean
+          message: string
+          target_class: string
+          title: string
+        }
+        Insert: {
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          is_pinned?: boolean
+          message: string
+          target_class?: string
+          title: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          is_pinned?: boolean
+          message?: string
+          target_class?: string
+          title?: string
+        }
+        Relationships: []
+      }
       application_documents: {
         Row: {
           application_id: string
