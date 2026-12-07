@@ -1,5 +1,7 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Toaster } from "@/components/ui/toaster";
+import { useToast } from "@/hooks/use-toast";
+import { initOtaUpdater } from "@/utils/otaUpdater";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
@@ -44,6 +46,16 @@ const RouteFallback = () => <BrandLoader fullScreen label="Loading Visiona…" /
 
 const App: React.FC = () => {
   const isNative = Capacitor.isNativePlatform();
+  const { toast } = useToast();
+
+  useEffect(() => {
+    void initOtaUpdater((version) => {
+      toast({
+        title: `Update v${version} ready`,
+        description: 'Latest Visiona update downloaded and will apply on next app restart.',
+      });
+    });
+  }, [toast]);
 
   return (
     <QueryClientProvider client={queryClient}>
