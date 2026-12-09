@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Bell, Send, Trash2 } from 'lucide-react';
 import { useNotifications } from '@/contexts/NotificationContext';
+import { triggerPushNotification } from '@/utils/pushNotifications';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatDistanceToNow } from 'date-fns';
@@ -19,8 +20,14 @@ export function AdminNotificationDialog() {
         if (!message) return;
         setLoading(true);
         try {
-            // Always send to 'all'
+            // Always send to 'all' (in-app + Firebase push)
             await sendNotification(message, 'all', '');
+            void triggerPushNotification({
+                title: 'Visiona Education Academy',
+                body: message.trim().slice(0, 160),
+                targetRole: 'student',
+                data: { type: 'general_alert' },
+            });
             setMessage('');
         } finally {
             setLoading(false);
@@ -59,7 +66,7 @@ export function AdminNotificationDialog() {
                             />
                         </div>
                         <div className="text-sm text-on-surface-variant">
-                            This notification will be sent to all students.
+                            This sends an in-app alert and a Firebase push notification to all student Android apps.
                         </div>
                         <div className="flex justify-end">
                             <Button onClick={handleSend} disabled={loading || !message}>

@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
 
 // Keep in sync with ota/latest.json when releasing new OTA bundles
-export const BUILTIN_BUNDLE_VERSION = '1.0.4';
+export const BUILTIN_BUNDLE_VERSION = '1.0.5';
 
 const DEFAULT_OTA_MANIFEST_URL =
   'https://raw.githubusercontent.com/samarth5310/visiona-admission-form-builder/main/ota/latest.json';

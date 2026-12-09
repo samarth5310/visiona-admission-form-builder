@@ -1,6 +1,6 @@
 {
-  "version": "1.0.4",
+  "version": "1.0.5",
   "url": "https://raw.githubusercontent.com/samarth5310/visiona-admission-form-builder/main/ota/dist.zip",
-  "notes": "Firebase push notifications and fee installment plans",
-  "publishedAt": "2026-12-09T08:06:19.550Z"
+  "notes": "Broadcast Firebase push from top bar Notifications dialog",
+  "publishedAt": "2026-12-09T08:24:23.266Z"
 }
