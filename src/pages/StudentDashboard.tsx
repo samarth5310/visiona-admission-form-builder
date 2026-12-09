@@ -14,6 +14,8 @@ import PortalShell from '@/components/PortalShell';
 import { StudentNotificationBell } from '@/components/notifications/StudentNotificationBell';
 import { useNotifications } from '@/contexts/NotificationContext';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useToast } from '@/hooks/use-toast';
+import { registerAndroidPush } from '@/utils/pushNotifications';
 import { formatDistanceToNow } from 'date-fns';
 import { supabase } from "@/integrations/supabase/client";
 import { safeStorage } from '@/utils/safeStorage';
@@ -22,6 +24,7 @@ import BrandLoader from '@/components/BrandLoader';
 const StudentDashboard = () => {
   const navigate = useNavigate();
   const { isDarkMode } = useTheme();
+  const { toast } = useToast();
   const [studentData, setStudentData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('profile');
@@ -71,6 +74,16 @@ const StudentDashboard = () => {
     try {
       const parsedData = JSON.parse(data);
       setStudentData(parsedData);
+      void registerAndroidPush(
+        {
+          role: 'student',
+          studentId: parsedData?.id || null,
+          studentClass: parsedData?.class || null,
+        },
+        (title, body) => {
+          toast({ title, description: body });
+        }
+      );
     } catch (error) {
       console.error('Error parsing student data:', error);
       safeStorage.removeItem('visiona_student_data');

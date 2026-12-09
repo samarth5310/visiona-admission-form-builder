@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { triggerPushNotification } from "@/utils/pushNotifications";
 import { Plus, BookOpen, Edit2, Trash2, ExternalLink, Users, GraduationCap } from 'lucide-react';
 import { StatusBadge } from '@/components/ui/status-badge';
 
@@ -155,6 +156,15 @@ const AdminHomework = () => {
 
         if (error) throw error;
 
+        void triggerPushNotification({
+          title: `New Homework: ${homeworkData.subject}`,
+          body: homeworkData.title,
+          targetRole: 'student',
+          targetClass: homeworkData.assigned_to_class || null,
+          studentIds: homeworkData.assigned_to_students,
+          data: { type: 'homework' },
+        });
+
         toast({
           title: "Success",
           description: "Homework assignment updated successfully!",
@@ -165,6 +175,15 @@ const AdminHomework = () => {
           .insert([homeworkData]);
 
         if (error) throw error;
+
+        void triggerPushNotification({
+          title: `New Homework: ${homeworkData.subject}`,
+          body: homeworkData.title,
+          targetRole: 'student',
+          targetClass: homeworkData.assigned_to_class || null,
+          studentIds: homeworkData.assigned_to_students,
+          data: { type: 'homework' },
+        });
 
         toast({
           title: "Success",

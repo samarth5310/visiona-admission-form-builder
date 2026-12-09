@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Search, RefreshCw, Users, Download, BellRing } from 'lucide-react';
+import { Search, RefreshCw, Users, Download, BellRing, Calendar } from 'lucide-react';
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import FeeDetailsModal from './FeeDetailsModal';
@@ -13,6 +13,7 @@ import FeesDashboard from './FeesDashboard';
 import InstallPWAButton from './InstallPWAButton';
 import BrandLoader from './BrandLoader';
 import FeeRemindersModal from './FeeRemindersModal';
+import InstallmentPlansModal from './InstallmentPlansModal';
 import { downloadCsv } from '@/utils/csvExport';
 import { Pagination, PaginationContent, PaginationItem, PaginationPrevious, PaginationNext } from "@/components/ui/pagination";
 
@@ -42,6 +43,7 @@ const FeesManagement = () => {
   const queryClient = useQueryClient();
   const [currentPage, setCurrentPage] = useState(1);
   const [showRemindersModal, setShowRemindersModal] = useState(false);
+  const [showInstallmentsModal, setShowInstallmentsModal] = useState(false);
   const ITEMS_PER_PAGE = 6;
 
   const {
@@ -252,6 +254,16 @@ const FeesManagement = () => {
                   {students.filter((s) => s.pending_amount > 0).length}
                 </Badge>
               </Button>
+
+              <Button
+                onClick={() => setShowInstallmentsModal(true)}
+                variant="outline"
+                size="sm"
+                className="h-10 gap-1.5 shrink-0 flex-1 sm:flex-none justify-center"
+              >
+                <Calendar className="h-4 w-4 text-primary" />
+                <span>Installments</span>
+              </Button>
               </div>
 
               <div className="w-full sm:w-auto flex items-center gap-2.5">
@@ -441,6 +453,12 @@ const FeesManagement = () => {
             students={students}
             isOpen={showRemindersModal}
             onClose={() => setShowRemindersModal(false)}
+          />
+
+          <InstallmentPlansModal
+            students={students}
+            isOpen={showInstallmentsModal}
+            onClose={() => setShowInstallmentsModal(false)}
           />
 
           <InstallPWAButton />

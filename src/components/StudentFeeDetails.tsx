@@ -90,6 +90,20 @@ const StudentFeeDetails = () => {
   const feeDetails = feePayload?.feeDetails ?? null;
   const paymentHistory = feePayload?.paymentHistory ?? [];
   const institution = feePayload?.institution ?? null;
+
+  const { data: installments = [] } = useQuery({
+    queryKey: ['student-fee-installments', studentId],
+    enabled: Boolean(studentId),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('fee_installments')
+        .select('*')
+        .eq('application_id', studentId!)
+        .order('due_date', { ascending: true });
+      if (error) return [];
+      return data || [];
+    },
+  });
   const error = queryError ? 'Failed to load fee details' : null;
 
   const fetchFeeDetails = () => {
@@ -385,6 +399,48 @@ const StudentFeeDetails = () => {
           </CardContent>
         </Card>
       </div>
+
+      {installments.length > 0 && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-lg">Installment Schedule</CardTitle>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {installments.map((inst) => {
+              const today = new Date().toISOString().split('T')[0];
+              const isOverdue = inst.status !== 'paid' && inst.due_date < today;
+              return (
+                <div
+                  key={inst.id}
+                  className="p-3.5 rounded-[12px] border border-outline-variant bg-surface-container-low space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-sm text-on-surface">{inst.title}</span>
+                    <Badge
+                      variant={
+                        inst.status === 'paid'
+                          ? 'success'
+                          : isOverdue
+                            ? 'destructive'
+                            : 'warning'
+                      }
+                      className="text-[10px] uppercase"
+                    >
+                      {inst.status === 'paid' ? 'Paid' : isOverdue ? 'Overdue' : 'Upcoming'}
+                    </Badge>
+                  </div>
+                  <p className="font-numeric text-lg font-bold text-on-surface">
+                    ₹{Number(inst.amount_due).toLocaleString('en-IN')}
+                  </p>
+                  <p className="font-numeric text-xs text-on-surface-variant">
+                    Due date: {inst.due_date}
+                  </p>
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+      )}
 
       {institution && (
         <UPIPaymentSheet

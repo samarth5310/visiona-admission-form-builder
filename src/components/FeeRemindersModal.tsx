@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { BellRing, Check, MessageCircle, Search, Send } from 'lucide-react';
 import { ACADEMY_CONFIG } from '@/config/academy';
+import { triggerPushNotification } from '@/utils/pushNotifications';
 
 export interface FeeReminderStudent {
   id: string;
@@ -98,6 +99,13 @@ Contact: ${ACADEMY_CONFIG.phonesDisplay}`;
 
     const text = encodeURIComponent(buildReminderText(student));
     window.open(`https://wa.me/91${cleanPhone}?text=${text}`, '_blank', 'noopener,noreferrer');
+    void triggerPushNotification({
+      title: 'Fee Due Reminder',
+      body: `Pending fee balance of ₹${student.pending_amount.toLocaleString('en-IN')} is due.`,
+      targetRole: 'student',
+      studentId: student.id,
+      data: { type: 'fee_reminder' },
+    });
     setSentIds((prev) => ({ ...prev, [student.id]: true }));
   };
 

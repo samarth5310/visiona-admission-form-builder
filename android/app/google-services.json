@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "392135396466",
+    "project_id": "visiona-education-academy-5",
+    "storage_bucket": "visiona-education-academy-5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:392135396466:android:b2ce40dd73403f88eec6eb",
+        "android_client_info": {
+          "package_name": "com.visiona.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAbMikHAnB0Cr_aqCQgt4YIyciR-pVU12U"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

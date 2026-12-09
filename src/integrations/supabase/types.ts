@@ -341,6 +341,89 @@ export type Database = {
         }
         Relationships: []
       }
+      device_push_tokens: {
+        Row: {
+          id: string
+          platform: string
+          role: string
+          student_class: string | null
+          student_id: string | null
+          token: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          id?: string
+          platform?: string
+          role?: string
+          student_class?: string | null
+          student_id?: string | null
+          token: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          id?: string
+          platform?: string
+          role?: string
+          student_class?: string | null
+          student_id?: string | null
+          token?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      fee_installments: {
+        Row: {
+          amount_due: number
+          application_id: string
+          created_at: string
+          due_date: string
+          id: string
+          installment_number: number
+          last_reminded_at: string | null
+          paid_amount: number
+          status: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          amount_due: number
+          application_id: string
+          created_at?: string
+          due_date: string
+          id?: string
+          installment_number?: number
+          last_reminded_at?: string | null
+          paid_amount?: number
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          amount_due?: number
+          application_id?: string
+          created_at?: string
+          due_date?: string
+          id?: string
+          installment_number?: number
+          last_reminded_at?: string | null
+          paid_amount?: number
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fee_installments_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "applications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       fee_payments: {
         Row: {
           created_at: string
@@ -696,6 +779,16 @@ export type Database = {
           input_mobile: string
         }
         Returns: string | null
+      }
+      register_device_push_token: {
+        Args: {
+          p_token: string
+          p_platform?: string
+          p_role?: string
+          p_student_id?: string | null
+          p_student_class?: string | null
+        }
+        Returns: undefined
       }
       student_login_lookup: {
         Args: {

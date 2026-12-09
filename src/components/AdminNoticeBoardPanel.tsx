@@ -12,6 +12,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
+import { triggerPushNotification } from '@/utils/pushNotifications';
 
 const CATEGORIES = ['General', 'Exam', 'Holiday', 'Syllabus'] as const;
 const TARGET_CLASSES = ['All', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'] as const;
@@ -86,6 +87,14 @@ const AdminNoticeBoardPanel = () => {
       });
 
       if (error) throw error;
+
+      void triggerPushNotification({
+        title: `Notice: ${title.trim()}`,
+        body: message.trim().slice(0, 140),
+        targetRole: 'student',
+        targetClass,
+        data: { type: 'notice' },
+      });
 
       toast({
         title: 'Notice Published',
