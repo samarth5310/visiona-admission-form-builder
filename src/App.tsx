@@ -1,7 +1,15 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Toaster } from "@/components/ui/toaster";
-import { useToast } from "@/hooks/use-toast";
-import { initOtaUpdater } from "@/utils/otaUpdater";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { initOtaUpdater, applyPendingOtaUpdate, OtaUpdateReady } from "@/utils/otaUpdater";
 import { getPortalMode } from "@/utils/portalDomain";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -49,7 +57,8 @@ const RouteFallback = () => <BrandLoader fullScreen label="Loading Visiona…" /
 const App: React.FC = () => {
   const isNative = Capacitor.isNativePlatform();
   const portalMode = getPortalMode();
-  const { toast } = useToast();
+  const [otaPrompt, setOtaPrompt] = useState<OtaUpdateReady | null>(null);
+  const [applyingOta, setApplyingOta] = useState(false);
 
   useEffect(() => {
     if (portalMode === 'student') {
@@ -62,19 +71,46 @@ const App: React.FC = () => {
   }, [portalMode]);
 
   useEffect(() => {
-    void initOtaUpdater((version) => {
-      toast({
-        title: `Update v${version} ready`,
-        description: 'Latest Visiona update downloaded and will apply on next app restart.',
-      });
+    void initOtaUpdater((info) => {
+      setOtaPrompt(info);
     });
-  }, [toast]);
+  }, []);
+
+  const handleApplyOtaNow = async () => {
+    if (!otaPrompt) return;
+    setApplyingOta(true);
+    try {
+      await applyPendingOtaUpdate(otaPrompt.bundleId);
+    } finally {
+      setApplyingOta(false);
+    }
+  };
 
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <TooltipProvider>
           <Toaster />
+          <Dialog open={Boolean(otaPrompt)} onOpenChange={(open) => !open && setOtaPrompt(null)}>
+            <DialogContent className="w-[calc(100vw-2rem)] max-w-sm rounded-[16px]">
+              <DialogHeader>
+                <DialogTitle>Update Ready (v{otaPrompt?.version})</DialogTitle>
+                <DialogDescription>
+                  {otaPrompt?.notes
+                    ? `${otaPrompt.notes}. Restart now to apply the latest update.`
+                    : 'A newer version of Visiona has been downloaded. Restart now to apply it.'}
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter className="flex-row justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setOtaPrompt(null)}>
+                  Later
+                </Button>
+                <Button type="button" disabled={applyingOta} onClick={() => void handleApplyOtaNow()}>
+                  {applyingOta ? 'Updating…' : 'Update & Restart'}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
           <AuthProvider>
             <NotificationProvider>
               <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>

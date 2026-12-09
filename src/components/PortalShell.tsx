@@ -1,6 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { LogOut, Menu, Moon, Sun, X } from 'lucide-react';
+import { LogOut, Menu, Moon, RefreshCw, Sun, X } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
+import {
+  BUILTIN_BUNDLE_VERSION,
+  getActiveOtaVersion,
+  checkForOtaUpdate,
+  applyPendingOtaUpdate,
+} from '@/utils/otaUpdater';
+import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import FloatingNavbar from '@/components/FloatingNavbar';
 import type { NavbarItemType } from '@/components/NavbarItem';
@@ -30,7 +38,32 @@ const PortalShell: React.FC<PortalShellProps> = ({
   children,
 }) => {
   const { isDarkMode, toggleTheme } = useTheme();
+  const { toast } = useToast();
   const [tabletDrawerOpen, setTabletDrawerOpen] = useState(false);
+  const [appVersion, setAppVersion] = useState(BUILTIN_BUNDLE_VERSION);
+  const [checkingOta, setCheckingOta] = useState(false);
+
+  useEffect(() => {
+    void getActiveOtaVersion().then(setAppVersion);
+  }, []);
+
+  const handleCheckUpdate = async () => {
+    setCheckingOta(true);
+    try {
+      const res = await checkForOtaUpdate();
+      setAppVersion(res.activeVersion);
+      if (res.status === 'downloaded' && res.bundleId) {
+        toast({ title: `Applying v${res.latestVersion}…` });
+        await applyPendingOtaUpdate(res.bundleId);
+      } else if (res.status === 'up-to-date') {
+        toast({ title: 'Up to date', description: `Running v${res.activeVersion}` });
+      } else if (res.status === 'error') {
+        toast({ title: 'Update check failed', description: res.error, variant: 'destructive' });
+      }
+    } finally {
+      setCheckingOta(false);
+    }
+  };
 
   const navLinks = items.filter((item) => item.id !== 'logout');
   const logoutItem = items.find((item) => item.id === 'logout');
@@ -121,6 +154,21 @@ const PortalShell: React.FC<PortalShellProps> = ({
             <p className="truncate text-sm font-bold text-on-surface">{userName}</p>
             <p className="truncate text-xs text-on-surface-variant">{userSubtitle}</p>
           </div>
+        </div>
+
+        <div className="flex items-center justify-between px-1 pb-2 text-[11px] font-numeric text-on-surface-variant">
+          <span>App v{appVersion}</span>
+          {Capacitor.isNativePlatform() && (
+            <button
+              type="button"
+              disabled={checkingOta}
+              onClick={() => void handleCheckUpdate()}
+              className="inline-flex items-center gap-1 text-primary hover:underline disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3 w-3 ${checkingOta ? 'animate-spin' : ''}`} />
+              {checkingOta ? 'Checking' : 'Check update'}
+            </button>
+          )}
         </div>
 
         {logoutItem && (

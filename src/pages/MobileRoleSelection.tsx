@@ -1,17 +1,59 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, GraduationCap, Compass, ArrowRight, Sun, Moon } from 'lucide-react';
+import { User, GraduationCap, Compass, ArrowRight, Sun, Moon, RefreshCw } from 'lucide-react';
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { safeStorage } from '@/utils/safeStorage';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useToast } from '@/hooks/use-toast';
+import {
+  BUILTIN_BUNDLE_VERSION,
+  getActiveOtaVersion,
+  checkForOtaUpdate,
+  applyPendingOtaUpdate,
+} from '@/utils/otaUpdater';
 import BrandLoader from '@/components/BrandLoader';
 
 const MobileRoleSelection = () => {
   const navigate = useNavigate();
   const [checkingSession, setCheckingSession] = useState(true);
+  const [appVersion, setAppVersion] = useState(BUILTIN_BUNDLE_VERSION);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
   const { isDarkMode, toggleTheme } = useTheme();
+  const { toast } = useToast();
+
+  useEffect(() => {
+    void getActiveOtaVersion().then(setAppVersion);
+  }, []);
+
+  const handleManualUpdateCheck = async () => {
+    setCheckingUpdate(true);
+    try {
+      const res = await checkForOtaUpdate();
+      setAppVersion(res.activeVersion);
+      if (res.status === 'downloaded' && res.bundleId) {
+        toast({
+          title: `Installing v${res.latestVersion}…`,
+          description: 'Applying update and restarting app.',
+        });
+        await applyPendingOtaUpdate(res.bundleId);
+      } else if (res.status === 'up-to-date') {
+        toast({
+          title: 'App is up to date',
+          description: `Running latest version v${res.activeVersion}.`,
+        });
+      } else if (res.status === 'error') {
+        toast({
+          title: 'Update check failed',
+          description: res.error || 'Please check internet connection.',
+          variant: 'destructive',
+        });
+      }
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -117,9 +159,22 @@ const MobileRoleSelection = () => {
         </Card>
       </div>
 
-      <p className="font-numeric text-xs text-center text-on-surface-variant pt-6">
-        Visiona Education Academy • v2.0
-      </p>
+      <div className="pt-6 flex flex-col items-center gap-2">
+        <p className="font-numeric text-xs text-center text-on-surface-variant">
+          Visiona Education Academy • v{appVersion}
+        </p>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={checkingUpdate}
+          onClick={() => void handleManualUpdateCheck()}
+          className="h-7 text-xs gap-1.5 text-primary"
+        >
+          <RefreshCw className={`h-3 w-3 ${checkingUpdate ? 'animate-spin' : ''}`} />
+          {checkingUpdate ? 'Checking…' : 'Check for update'}
+        </Button>
+      </div>
     </div>
   );
 };
