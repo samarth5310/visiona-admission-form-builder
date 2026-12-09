@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { Toaster } from "@/components/ui/toaster";
 import { useToast } from "@/hooks/use-toast";
 import { initOtaUpdater } from "@/utils/otaUpdater";
+import { getPortalMode } from "@/utils/portalDomain";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
@@ -46,7 +47,18 @@ const RouteFallback = () => <BrandLoader fullScreen label="Loading Visiona…" /
 
 const App: React.FC = () => {
   const isNative = Capacitor.isNativePlatform();
+  const portalMode = getPortalMode();
   const { toast } = useToast();
+
+  useEffect(() => {
+    if (portalMode === 'student') {
+      document.title = 'Visiona Student Portal — Visiona Education Academy';
+    } else if (portalMode === 'admin') {
+      document.title = 'Visiona Staff & Admin Portal — Visiona Education Academy';
+    } else {
+      document.title = 'Visiona Education Academy';
+    }
+  }, [portalMode]);
 
   useEffect(() => {
     void initOtaUpdater((version) => {
@@ -67,7 +79,20 @@ const App: React.FC = () => {
               <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
                 <Suspense fallback={<RouteFallback />}>
                   <Routes>
-                    <Route path="/" element={isNative ? <MobileRoleSelection /> : <Landing />} />
+                    <Route
+                      path="/"
+                      element={
+                        isNative ? (
+                          <MobileRoleSelection />
+                        ) : portalMode === 'student' ? (
+                          <StudentLogin />
+                        ) : portalMode === 'admin' ? (
+                          <Login />
+                        ) : (
+                          <Landing />
+                        )
+                      }
+                    />
                     <Route path="/results" element={<Results />} />
                     <Route path="/login" element={<Login />} />
                     <Route path="/student-login" element={<StudentLogin />} />

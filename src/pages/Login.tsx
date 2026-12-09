@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { supabase } from '@/integrations/supabase/client';
+import { navigateToPublicHome } from '@/utils/portalDomain';
 import { Lock, Mail, ArrowLeft, Shield, Sun, Moon } from 'lucide-react';
 
 const Login = () => {
@@ -64,7 +65,7 @@ const Login = () => {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => navigate('/')}
+            onClick={() => navigateToPublicHome(navigate)}
             className="gap-2 text-on-surface-variant hover:text-on-surface"
           >
             <ArrowLeft className="h-4 w-4" />

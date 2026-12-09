@@ -9,6 +9,7 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { supabase } from "@/integrations/supabase/client";
 import { Phone, ArrowLeft, GraduationCap, Sun, Moon, Calendar } from 'lucide-react';
 import { safeStorage } from '@/utils/safeStorage';
+import { navigateToPublicHome } from '@/utils/portalDomain';
 
 const StudentLogin = () => {
   const [mobileNumber, setMobileNumber] = useState('');
@@ -128,7 +129,7 @@ const StudentLogin = () => {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => navigate('/')}
+            onClick={() => navigateToPublicHome(navigate)}
             className="gap-2 text-on-surface-variant hover:text-on-surface"
           >
             <ArrowLeft className="h-4 w-4" />
