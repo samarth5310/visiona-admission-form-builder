@@ -29,6 +29,7 @@ const Fees = lazy(() => import("./pages/Fees"));
 const Documents = lazy(() => import("./pages/Documents"));
 const Homework = lazy(() => import("./pages/Homework"));
 const AdminQuizzes = lazy(() => import("./pages/AdminQuizzes"));
+const OmrScanner = lazy(() => import("./pages/OmrScanner"));
 const Settings = lazy(() => import("./pages/Settings"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
@@ -133,6 +134,7 @@ const App: React.FC = () => {
                       <Route path="/documents" element={<Documents />} />
                       <Route path="/homework" element={<Homework />} />
                       <Route path="/quizzes" element={<AdminQuizzes />} />
+                      <Route path="/omr-scanner" element={<OmrScanner />} />
                       <Route
                         path="/settings"
                         element={

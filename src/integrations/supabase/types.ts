@@ -496,6 +496,42 @@ export type Database = {
         }
         Relationships: []
       }
+      omr_tests: {
+        Row: {
+          answer_key: Json
+          created_at: string
+          created_by: string | null
+          id: string
+          marks_per_question: number
+          negative_marks: number
+          subject: string
+          test_name: string
+          total_questions: number
+        }
+        Insert: {
+          answer_key: Json
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          marks_per_question?: number
+          negative_marks?: number
+          subject: string
+          test_name: string
+          total_questions: number
+        }
+        Update: {
+          answer_key?: Json
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          marks_per_question?: number
+          negative_marks?: number
+          subject?: string
+          test_name?: string
+          total_questions?: number
+        }
+        Relationships: []
+      }
       student_fees: {
         Row: {
           application_id: string

@@ -1,5 +1,5 @@
 import { useLocation, useNavigate, Outlet } from 'react-router-dom';
-import { Home, FileText, Users, BookOpen, GraduationCap, CreditCard, Upload, CheckCircle2, Settings, LogOut } from 'lucide-react';
+import { Home, FileText, Users, BookOpen, GraduationCap, CreditCard, Upload, CheckCircle2, ScanLine, Settings, LogOut } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import PortalShell from '@/components/PortalShell';
@@ -27,6 +27,7 @@ const AdminLayout = () => {
     ...(isSuperAdmin ? [{ id: 'fees', label: 'Fees', path: '/fees', icon: CreditCard }] : []),
     { id: 'documents', label: 'Documents', path: '/documents', icon: Upload },
     { id: 'quizzes', label: 'Quizzes', path: '/quizzes', icon: CheckCircle2 },
+    { id: 'omr', label: 'OMR Scan', path: '/omr-scanner', icon: ScanLine },
     ...(isSuperAdmin ? [{ id: 'settings', label: 'Settings', path: '/settings', icon: Settings }] : []),
     { id: 'logout', label: 'Logout', icon: LogOut },
   ];
