@@ -204,7 +204,7 @@ const Documents = () => {
               </SelectContent>
             </Select>
             {selectedStudent && (
-              <p className="text-sm text-emerald-600 dark:text-emerald-400 mt-2">
+              <p className="text-sm text-success mt-2">
                 ✓ Selected: {students.find(s => s.id === selectedStudent)?.full_name}
               </p>
             )}
@@ -232,7 +232,7 @@ const Documents = () => {
                       disabled={!selectedStudent}
                     />
                     {documents.previousMarksheet && (
-                      <p className="text-sm text-emerald-600 dark:text-emerald-400 mt-1">✓ {documents.previousMarksheet.name}</p>
+                      <p className="text-sm text-success mt-1">✓ {documents.previousMarksheet.name}</p>
                     )}
                   </div>
 
@@ -250,7 +250,7 @@ const Documents = () => {
                       disabled={!selectedStudent}
                     />
                     {documents.aadhaarCard && (
-                      <p className="text-sm text-emerald-600 dark:text-emerald-400 mt-1">✓ {documents.aadhaarCard.name}</p>
+                      <p className="text-sm text-success mt-1">✓ {documents.aadhaarCard.name}</p>
                     )}
                   </div>
 
@@ -268,7 +268,7 @@ const Documents = () => {
                       disabled={!selectedStudent}
                     />
                     {documents.incomeCertificate && (
-                      <p className="text-sm text-emerald-600 dark:text-emerald-400 mt-1">✓ {documents.incomeCertificate.name}</p>
+                      <p className="text-sm text-success mt-1">✓ {documents.incomeCertificate.name}</p>
                     )}
                   </div>
 
@@ -286,7 +286,7 @@ const Documents = () => {
                       disabled={!selectedStudent}
                     />
                     {documents.casteCertificate && (
-                      <p className="text-sm text-emerald-600 dark:text-emerald-400 mt-1">✓ {documents.casteCertificate.name}</p>
+                      <p className="text-sm text-success mt-1">✓ {documents.casteCertificate.name}</p>
                     )}
                   </div>
                 </div>

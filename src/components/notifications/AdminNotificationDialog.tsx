@@ -87,7 +87,7 @@ export function AdminNotificationDialog() {
                                             <Button
                                                 variant="ghost"
                                                 size="icon"
-                                                className="h-8 w-8 text-red-500 hover:text-red-600 hover:bg-red-100 dark:hover:bg-red-900/20"
+                                                className="h-8 w-8 text-destructive hover:bg-destructive-container/40"
                                                 onClick={() => deleteNotification(notification.id)}
                                             >
                                                 <Trash2 className="h-4 w-4" />

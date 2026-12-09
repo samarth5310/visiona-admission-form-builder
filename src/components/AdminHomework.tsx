@@ -11,7 +11,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { Plus, BookOpen, Eye, Edit2, Trash2 } from 'lucide-react';
+import { Plus, BookOpen, Edit2, Trash2, ExternalLink, Users, GraduationCap } from 'lucide-react';
+import { StatusBadge } from '@/components/ui/status-badge';
 
 interface HomeworkFormData {
   title: string;
@@ -462,63 +463,89 @@ const AdminHomework = () => {
                     <p className="text-on-surface-variant/75 text-sm mt-2">Create your first assignment using the form above</p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 gap-4">
-                    {homework.map((item) => (
-                      <Card key={item.id} className="border border-outline-variant hover:border-primary transition-colors">
-                        <CardContent className="p-4 sm:p-6">
-                          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
-                            <div className="flex-1 space-y-2">
-                              <h3 className="font-semibold text-base sm:text-lg text-on-surface break-words">{item.title}</h3>
-                              <p className="text-sm text-on-surface-variant">
-                                <span className="font-medium">Subject:</span> {item.subject}
-                              </p>
-                              {item.description && (
-                                <p className="text-sm text-on-surface-variant break-words">{item.description}</p>
-                              )}
-                              <div className="space-y-1 text-xs text-on-surface-variant">
-                                <p>
-                                  <span className="font-medium">Assigned to:</span>{' '}
-                                  {item.assigned_to_class || `Students: ${getStudentNames(item.assigned_to_students || [])}`}
-                                </p>
-                                <p>
-                                  <span className="font-medium">Created:</span>{' '}
-                                  {new Date(item.created_at).toLocaleDateString()}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    {homework.map((item) => {
+                      const isIndividual = Boolean(item.assigned_to_students?.length);
+                      return (
+                        <div
+                          key={item.id}
+                          className="flex flex-col gap-3 rounded-[20px] border border-outline-variant/70 bg-surface-container-low/60 p-2.5"
+                        >
+                          <div className="flex flex-col gap-3 rounded-[16px] border border-outline-variant bg-surface-container-lowest p-4 shadow-tactile">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <h3 className="font-headline text-base font-bold leading-tight text-on-surface break-words">
+                                  {item.title}
+                                </h3>
+                                <p className="mt-0.5 flex items-center gap-1.5 text-meta text-on-surface-variant">
+                                  <BookOpen className="h-3 w-3 shrink-0" />
+                                  {item.subject}
                                 </p>
                               </div>
+                              <StatusBadge
+                                status={isIndividual ? 'individual' : 'class'}
+                                tone={isIndividual ? 'info' : 'success'}
+                                label={isIndividual ? 'Individual' : 'Whole class'}
+                                className="shrink-0"
+                              />
                             </div>
-                            <div className="flex flex-row sm:flex-col gap-2 justify-end">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => window.open(item.google_drive_link, '_blank')}
-                                className="flex-1 sm:flex-initial"
-                              >
-                                <Eye className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-0" />
-                                <span className="sm:hidden">View</span>
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => handleEdit(item)}
-                                className="flex-1 sm:flex-initial"
-                              >
-                                <Edit2 className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-0" />
-                                <span className="sm:hidden">Edit</span>
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="destructive"
-                                onClick={() => handleDelete(item.id)}
-                                className="flex-1 sm:flex-initial"
-                              >
-                                <Trash2 className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-0" />
-                                <span className="sm:hidden">Delete</span>
-                              </Button>
-                            </div>
+
+                            {item.description && (
+                              <p className="text-meta leading-relaxed text-on-surface-variant break-words line-clamp-2">
+                                {item.description}
+                              </p>
+                            )}
+
+                            <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-dashed border-outline-variant pt-2.5 text-meta">
+                              <div className="min-w-0">
+                                <dt className="text-label uppercase tracking-wider text-on-surface-variant">Assigned to</dt>
+                                <dd className="flex items-center gap-1 truncate text-on-surface">
+                                  {isIndividual ? <Users className="h-3 w-3 shrink-0" /> : <GraduationCap className="h-3 w-3 shrink-0" />}
+                                  <span className="truncate">
+                                    {item.assigned_to_class || getStudentNames(item.assigned_to_students || [])}
+                                  </span>
+                                </dd>
+                              </div>
+                              <div className="min-w-0">
+                                <dt className="text-label uppercase tracking-wider text-on-surface-variant">Created</dt>
+                                <dd className="truncate font-numeric text-on-surface">
+                                  {new Date(item.created_at).toLocaleDateString('en-IN')}
+                                </dd>
+                              </div>
+                            </dl>
                           </div>
-                        </CardContent>
-                      </Card>
-                    ))}
+
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              size="sm"
+                              onClick={() => window.open(item.google_drive_link, '_blank')}
+                              className="flex-1 gap-1.5 text-meta"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                              Open material
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleEdit(item)}
+                              className="flex-1 gap-1.5 text-meta"
+                            >
+                              <Edit2 className="h-3.5 w-3.5" />
+                              Edit
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleDelete(item.id)}
+                              className="gap-1.5 text-meta text-destructive hover:bg-destructive-container/40"
+                              aria-label={`Delete ${item.title}`}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>

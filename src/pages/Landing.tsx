@@ -784,7 +784,7 @@ const Landing = () => {
         <Button
           size="sm"
           onClick={() => handleCallClick('7349420496')}
-          className="h-8 px-3 rounded-full text-xs shadow-sheet"
+          className="h-10 px-4 rounded-full text-xs shadow-sheet"
         >
           <Phone className="w-3 h-3" />
           Call
@@ -793,7 +793,7 @@ const Landing = () => {
           size="sm"
           variant="secondary"
           onClick={() => handleWhatsAppClick('7349420496')}
-          className="h-8 px-3 rounded-full text-xs shadow-sheet"
+          className="h-10 px-4 rounded-full text-xs shadow-sheet"
         >
           WhatsApp
         </Button>

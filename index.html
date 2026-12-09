@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport"
-    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Visiona Education Academy</title>
   <meta name="description" content="Visiona Education Academy — Student & Admin Portal for Admissions, Fees, Marks, Homework, and Entrance Exam Prep." />
   <meta name="author" content="Visiona Education Academy" />
@@ -84,8 +84,10 @@
     </style>
     <script>
       try {
-        var t = localStorage.getItem('theme');
-        if (t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        var t = localStorage.getItem('visiona_theme');
+        // Matches ThemeContext.getInitialTheme(): dark by default on native, light on web.
+        var isNative = Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+        if (t === 'dark' || (!t && isNative)) {
           document.documentElement.classList.add('dark');
         }
       } catch (e) {}

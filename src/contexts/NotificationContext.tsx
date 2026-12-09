@@ -8,8 +8,8 @@ export type Notification = {
     created_at: string;
     message: string;
     filter_type: 'all' | 'class' | 'student';
-    filter_value?: string;
-    sender_id?: string;
+    filter_value?: string | null;
+    sender_id?: string | null;
     read?: boolean; // Local state for students
 };
 
@@ -65,12 +65,12 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
                 if (dbNotifications) {
                     // Merge DB notifications with local state (preserving 'read' status)
-                    const mergedNotifications = dbNotifications.map((dbNotif: any) => {
+                    const mergedNotifications: Notification[] = dbNotifications.map((dbNotif) => {
                         const localMatch = localNotifications.find(ln => ln.id === dbNotif.id);
                         return {
                             ...dbNotif,
                             read: localMatch ? localMatch.read : false // Default to unread if new
-                        };
+                        } as Notification;
                     });
 
                     setNotifications(mergedNotifications);
@@ -161,7 +161,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
                 title: "Success",
                 description: "Notification sent successfully",
             });
-        } catch (error: any) {
+        } catch (error) {
             console.error('Error sending notification:', error);
             toast({
                 variant: "destructive",
@@ -191,7 +191,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
                 title: "Success",
                 description: "Notification deleted successfully",
             });
-        } catch (error: any) {
+        } catch (error) {
             console.error('Error deleting notification:', error);
             toast({
                 variant: "destructive",

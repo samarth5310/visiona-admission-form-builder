@@ -111,7 +111,6 @@ const FeesManagement = () => {
 
   useEffect(() => {
     setStudents(fetchedStudents);
-    setFilteredStudents(fetchedStudents);
   }, [fetchedStudents]);
 
   const fetchStudents = async () => {
@@ -216,7 +215,7 @@ const FeesManagement = () => {
               <p className="text-sm text-on-surface-variant">Manage fee profiles for {students.length} active learners</p>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center gap-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:justify-end">
               <div className="relative w-full sm:w-64">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant h-4 w-4" />
                 <Input
@@ -227,8 +226,9 @@ const FeesManagement = () => {
                 />
               </div>
 
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-full sm:w-40 h-10 rounded-[8px] border-outline-variant bg-surface-container-lowest dark:bg-surface-container-low">
+              <div className="w-full sm:w-auto flex items-center gap-2.5">
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger className="flex-1 sm:flex-none sm:w-40 h-10 rounded-[8px] border-outline-variant bg-surface-container-lowest dark:bg-surface-container-low">
                   <SelectValue placeholder="Status Filter" />
                 </SelectTrigger>
                 <SelectContent>
@@ -244,7 +244,7 @@ const FeesManagement = () => {
                 onClick={() => setShowRemindersModal(true)}
                 variant="outline"
                 size="sm"
-                className="h-10 gap-1.5 shrink-0"
+                className="h-10 gap-1.5 shrink-0 flex-1 sm:flex-none justify-center"
               >
                 <BellRing className="h-4 w-4 text-primary" />
                 <span>Reminders</span>
@@ -252,7 +252,9 @@ const FeesManagement = () => {
                   {students.filter((s) => s.pending_amount > 0).length}
                 </Badge>
               </Button>
+              </div>
 
+              <div className="w-full sm:w-auto flex items-center gap-2.5">
               <Button
                 onClick={() =>
                   downloadCsv(
@@ -271,20 +273,22 @@ const FeesManagement = () => {
                 }
                 variant="outline"
                 size="sm"
-                className="h-10 gap-1.5 shrink-0"
+                className="h-10 gap-1.5 shrink-0 flex-1 sm:flex-none justify-center"
               >
                 <Download className="h-4 w-4" />
-                <span className="hidden sm:inline">Export CSV</span>
+                <span>Export CSV</span>
               </Button>
 
               <Button
                 onClick={fetchStudents}
                 variant="outline"
                 size="icon"
+                className="h-10 w-10 shrink-0"
                 aria-label="Refresh student fees"
               >
                 <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
               </Button>
+              </div>
             </div>
           </div>
         </CardHeader>
@@ -330,7 +334,7 @@ const FeesManagement = () => {
                     <Button
                       size="sm"
                       onClick={() => handleManageFees(student)}
-                      className="h-8 px-3 text-xs flex-shrink-0"
+                      className="h-10 px-3 text-xs flex-shrink-0"
                     >
                       Manage
                     </Button>
@@ -402,7 +406,7 @@ const FeesManagement = () => {
                           href="#"
                           onClick={(e) => { e.preventDefault(); handlePageChange(currentPage - 1); }}
                           aria-disabled={currentPage === 1}
-                          className={`h-8 text-xs ${currentPage === 1 ? 'pointer-events-none opacity-50' : ''}`}
+                          className={`h-10 text-xs ${currentPage === 1 ? 'pointer-events-none opacity-50' : ''}`}
                         />
                       </PaginationItem>
                       <PaginationItem>
@@ -415,7 +419,7 @@ const FeesManagement = () => {
                           href="#"
                           onClick={(e) => { e.preventDefault(); handlePageChange(currentPage + 1); }}
                           aria-disabled={currentPage === pageCount}
-                          className={`h-8 text-xs ${currentPage === pageCount ? 'pointer-events-none opacity-50' : ''}`}
+                          className={`h-10 text-xs ${currentPage === pageCount ? 'pointer-events-none opacity-50' : ''}`}
                         />
                       </PaginationItem>
                     </PaginationContent>

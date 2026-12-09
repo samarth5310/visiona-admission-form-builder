@@ -35,7 +35,7 @@ const DashboardWhatsAppIntegration = () => {
     <>
       <Button
         onClick={() => setShowStudentSelector(true)}
-        className="bg-green-600 hover:bg-green-700 text-white flex items-center gap-2"
+        className="bg-success text-success-foreground hover:bg-success/90 flex items-center gap-2"
       >
         <MessageCircle className="h-4 w-4" />
         <span className="hidden sm:inline">Send WhatsApp Message</span>

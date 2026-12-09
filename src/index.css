@@ -136,7 +136,7 @@
   body {
     background-color: var(--background);
     color: var(--on-background);
-    font-family: 'Noto Sans', 'PT Sans', 'Noto Sans Kannada', sans-serif;
+    font-family: 'PT Sans', 'Noto Sans Kannada', sans-serif;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -195,7 +195,7 @@
   }
 
   .font-numeric {
-    font-family: 'Noto Sans', 'Spline Sans Mono', monospace;
+    font-family: 'Spline Sans Mono', 'Noto Sans Kannada', monospace;
     font-variant-numeric: tabular-nums;
   }
 

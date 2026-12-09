@@ -1,17 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Users, Phone, Calendar, User, MessageCircle, ChevronLeft, ChevronRight, RefreshCw, Download, IdCard, FileCheck } from 'lucide-react';
+import { Search, Users, Phone, MessageCircle, ChevronLeft, ChevronRight, RefreshCw, Download, IdCard, FileCheck, Expand } from 'lucide-react';
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { StudentIdCard, RESIDENCY_LABELS } from './StudentIdCard';
 import WhatsAppMessaging from './WhatsAppMessaging';
 import BrandLoader from './BrandLoader';
 import { resolveDocumentUrls } from '@/utils/r2Storage';
@@ -68,6 +66,7 @@ const StudentsSection = () => {
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [residencyUpdatingId, setResidencyUpdatingId] = useState<string | null>(null);
   const [phonePickerStudent, setPhonePickerStudent] = useState<Student | null>(null);
+  const [previewStudent, setPreviewStudent] = useState<Student | null>(null);
   const [phonePickerAction, setPhonePickerAction] = useState<'whatsapp' | 'call' | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [isAddStudentOpen, setIsAddStudentOpen] = useState(false);
@@ -216,23 +215,6 @@ const StudentsSection = () => {
 
   // Students fetched via React Query above
 
-  const formatDate = (dateString: string) => {
-    try {
-      return new Date(dateString).toLocaleDateString('en-IN', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric'
-      });
-    } catch (error) {
-      return dateString;
-    }
-  };
-
-  const getInitials = (name: string) => {
-    if (!name) return 'NA';
-    return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
-  };
-
   const getStudentPhones = (student: Student) => {
     const values = [student.contact_number, student.second_contact_number]
       .flatMap((value) => String(value || '').split(/[;,/]/))
@@ -294,7 +276,7 @@ const StudentsSection = () => {
 
       toast({
         title: 'Updated',
-        description: `Student marked as ${residencyType === 'residential' ? 'Residential' : 'Non-Residential'}.`,
+        description: `Student marked as ${RESIDENCY_LABELS[residencyType]}.`,
       });
     } catch (error: any) {
       console.error('Error updating residency type:', error);
@@ -576,8 +558,8 @@ const StudentsSection = () => {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Stay Type: All</SelectItem>
-                <SelectItem value="residential">Residential</SelectItem>
-                <SelectItem value="non_residential">Non-Residential</SelectItem>
+                <SelectItem value="residential">{RESIDENCY_LABELS.residential}</SelectItem>
+                <SelectItem value="non_residential">{RESIDENCY_LABELS.non_residential}</SelectItem>
               </SelectContent>
             </Select>
 
@@ -610,7 +592,7 @@ const StudentsSection = () => {
                     s.admission_number,
                     s.full_name,
                     s.class,
-                    s.residency_type === 'residential' ? 'Residential' : 'Non-Residential',
+                    s.residency_type === 'residential' ? RESIDENCY_LABELS.residential : RESIDENCY_LABELS.non_residential,
                     s.date_of_birth,
                     s.gender,
                     s.contact_number,
@@ -823,226 +805,119 @@ const StudentsSection = () => {
           </div>
         ) : (
           <>
-            {/* Mobile List View - Compact */}
+            {/* Mobile List View - name row opens the student actions dialog */}
             <div className="block sm:hidden space-y-2">
               {currentStudents.map((student) => (
-                <div
+                <button
                   key={student.id}
-                  className="flex items-center gap-3 p-2.5 bg-surface-container-low rounded-xl border border-outline-variant"
+                  type="button"
+                  onClick={() => setPreviewStudent(student)}
+                  aria-label={`Open actions for ${student.full_name}`}
+                  className="w-full flex items-center gap-3 rounded-[14px] border border-outline-variant/70 bg-surface-container-low/60 px-3 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                    <Avatar className="h-10 w-10 border border-outline-variant flex-shrink-0">
-                      <AvatarImage
-                        src={student.student_photo}
-                        alt={student.full_name}
-                        className="object-cover"
-                      />
-                      <AvatarFallback className="bg-primary-container/20 text-primary text-xs font-bold">
-                        {getInitials(student.full_name)}
-                      </AvatarFallback>
-                    </Avatar>
-
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-semibold text-sm text-on-surface truncate">
-                        {student.full_name}
-                      </h3>
-                      <div className="mt-1">
-                        <Select
-                          value={student.residency_type || 'non_residential'}
-                          onValueChange={(value) => handleResidencyChange(student.id, value as 'residential' | 'non_residential')}
-                          disabled={residencyUpdatingId === student.id}
-                        >
-                          <SelectTrigger className="h-7 text-[11px] px-2 w-36">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="residential">Residential</SelectItem>
-                            <SelectItem value="non_residential">Non-Residential</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="flex items-center gap-2 text-[10px] text-on-surface-variant mt-0.5">
-                        <span className="font-numeric">{student.admission_number}</span>
-                        <span>•</span>
-                        <span>Class {student.class}</span>
-                      </div>
-                      <div className="flex items-center gap-1 text-[10px] text-on-surface-variant font-numeric mt-0.5">
-                        <Phone className="h-2.5 w-2.5" />
-                        <span>{student.contact_number}</span>
-                      </div>
-                      {student.second_contact_number && (
-                        <div className="flex items-center gap-1 text-[10px] text-on-surface-variant font-numeric mt-0.5">
-                          <Phone className="h-2.5 w-2.5" />
-                          <span>{student.second_contact_number}</span>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex flex-col gap-1.5 flex-shrink-0">
-                      <Button
-                        onClick={() => openPhonePicker(student, 'whatsapp')}
-                        size="sm"
-                        className="bg-emerald-600 hover:bg-emerald-700 text-white h-8 w-8 p-0"
-                        title="WhatsApp"
-                      >
-                        <MessageCircle className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        onClick={() => openPhonePicker(student, 'call')}
-                        size="sm"
-                        className="h-8 w-8 p-0"
-                        title="Call"
-                      >
-                        <Phone className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        onClick={() => void downloadStudentIdCardPdf(student)}
-                        size="sm"
-                        variant="outline"
-                        className="h-8 w-8 p-0"
-                        title="Download ID Card"
-                      >
-                        <IdCard className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  <span className="flex-1 min-w-0 flex flex-col">
+                    <span className="font-bold text-sm text-on-surface truncate">{student.full_name}</span>
+                    <span className="text-xs text-on-surface-variant truncate font-numeric">
+                      Class {student.class} · {RESIDENCY_LABELS[student.residency_type || 'non_residential']}
+                    </span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-on-surface-variant" />
+                </button>
+              ))}
+            </div>
 
             {/* Desktop/Tablet Grid View */}
-            <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+            <div className="hidden sm:grid sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
               {currentStudents.map((student) => (
-                <Card key={student.id} className="overflow-hidden border border-outline-variant hover:border-primary transition-colors shadow-tactile">
-                    {/* ID Card Header */}
-                    <div className="bg-primary text-primary-foreground p-2.5">
-                      <div className="flex justify-between items-center">
-                        <h3 className="font-bold text-xs tracking-wider">ID CARD</h3>
-                        <p className="text-[10px] opacity-90 font-numeric">{student.admission_number}</p>
-                      </div>
-                    </div>
+                <div key={student.id} className="group flex flex-col gap-2.5 rounded-[20px] border border-outline-variant/70 bg-surface-container-low/60 p-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewStudent(student)}
+                    aria-label={`Preview ID card for ${student.full_name}`}
+                    className="text-left rounded-[16px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-transform duration-100 group-hover:-translate-y-0.5"
+                  >
+                    <StudentIdCard student={student} />
+                  </button>
 
-                    <CardContent className="p-3">
-                      {/* Student Photo and Basic Info */}
-                      <div className="flex items-center gap-3 mb-3">
-                        <Avatar className="h-12 w-12 border border-outline-variant flex-shrink-0">
-                          <AvatarImage
-                            src={student.student_photo}
-                            alt={student.full_name}
-                            className="object-cover"
-                          />
-                          <AvatarFallback className="bg-primary-container/20 text-primary text-xs font-bold">
-                            {getInitials(student.full_name)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="flex-1 min-w-0">
-                          <h3 className="font-bold text-sm text-on-surface truncate" title={student.full_name}>
-                            {student.full_name}
-                          </h3>
-                          <div className="flex flex-wrap gap-1 mt-0.5">
-                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4">
-                              Class: {student.class}
-                            </Badge>
-                            <Badge
-                              variant={student.residency_type === 'residential' ? 'default' : 'outline'}
-                              className="text-[10px] px-1.5 py-0 h-4"
-                            >
-                              {student.residency_type === 'residential' ? 'Residential' : 'Non-Residential'}
-                            </Badge>
-                          </div>
-                        </div>
-                      </div>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      onClick={() => openPhonePicker(student, 'whatsapp')}
+                      size="sm"
+                      className="flex-1 gap-1.5"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      WhatsApp
+                    </Button>
+                    <Button
+                      onClick={() => openPhonePicker(student, 'call')}
+                      size="sm"
+                      variant="outline"
+                      className="flex-1 gap-1.5"
+                      aria-label={`Call ${student.full_name}`}
+                    >
+                      <Phone className="h-3.5 w-3.5" />
+                      Call
+                    </Button>
+                    <Button
+                      onClick={() => setPreviewStudent(student)}
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5"
+                      aria-label={`Preview ID card for ${student.full_name}`}
+                    >
+                      <Expand className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
 
-                      {/* Student Details - Compact Grid */}
-                      <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 text-[10px] text-on-surface-variant mb-3">
-                        <div className="flex items-center gap-1.5">
-                          <Calendar className="h-3 w-3 flex-shrink-0 text-on-surface-variant" />
-                          <span className="truncate font-numeric">{formatDate(student.date_of_birth)}</span>
-                        </div>
+                  <div className="flex items-center gap-1.5">
+                    <Select
+                      value={student.residency_type || 'non_residential'}
+                      onValueChange={(value) => handleResidencyChange(student.id, value as 'residential' | 'non_residential')}
+                      disabled={residencyUpdatingId === student.id}
+                    >
+                      <SelectTrigger className="h-8 flex-1 text-meta px-2.5">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="residential">{RESIDENCY_LABELS.residential}</SelectItem>
+                        <SelectItem value="non_residential">{RESIDENCY_LABELS.non_residential}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      onClick={() => void downloadStudentIdCardPdf(student)}
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5 text-meta"
+                      title="Download ID Card PDF"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      ID PDF
+                    </Button>
+                  </div>
 
-                        <div className="flex items-center gap-1.5">
-                          <User className="h-3 w-3 flex-shrink-0 text-on-surface-variant" />
-                          <span>{student.gender}</span>
-                        </div>
-
-                        <div className="flex items-center gap-1.5 col-span-2">
-                          <Phone className="h-3 w-3 flex-shrink-0 text-on-surface-variant" />
-                          <span className="truncate font-numeric">{student.contact_number}</span>
-                        </div>
-
-                        {student.second_contact_number && (
-                          <div className="flex items-center gap-1.5 col-span-2">
-                            <Phone className="h-3 w-3 flex-shrink-0 text-on-surface-variant" />
-                            <span className="truncate font-numeric">{student.second_contact_number}</span>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Actions */}
-                      <div className="mb-2">
-                        <Label className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">Stay Type</Label>
-                        <Select
-                          value={student.residency_type || 'non_residential'}
-                          onValueChange={(value) => handleResidencyChange(student.id, value as 'residential' | 'non_residential')}
-                          disabled={residencyUpdatingId === student.id}
-                        >
-                          <SelectTrigger className="mt-1 w-full h-8 text-xs px-2.5">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="residential">Residential</SelectItem>
-                            <SelectItem value="non_residential">Non-Residential</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <Button
-                          onClick={() => openPhonePicker(student, 'whatsapp')}
-                          size="sm"
-                          className="w-full bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-1.5 text-[10px] h-7"
-                        >
-                          <MessageCircle className="h-3 w-3" />
-                          WhatsApp
-                        </Button>
-                        <Button
-                          onClick={() => openPhonePicker(student, 'call')}
-                          size="sm"
-                          className="w-full flex items-center justify-center gap-1.5 text-[10px] h-7"
-                        >
-                          <Phone className="h-3 w-3" />
-                          Call
-                        </Button>
-                        <Button
-                          onClick={() => void downloadStudentIdCardPdf(student)}
-                          size="sm"
-                          variant="outline"
-                          className="w-full flex items-center justify-center gap-1.5 text-[10px] h-7"
-                        >
-                          <IdCard className="h-3 w-3" />
-                          ID Card
-                        </Button>
-                        <Button
-                          onClick={() => void downloadAdmitCardPdf(student)}
-                          size="sm"
-                          variant="outline"
-                          className="w-full flex items-center justify-center gap-1.5 text-[10px] h-7"
-                        >
-                          <FileCheck className="h-3 w-3" />
-                          Admit Card
-                        </Button>
-                        <Button
-                          onClick={() => void handleDownloadStudentReportCard(student)}
-                          size="sm"
-                          variant="outline"
-                          className="col-span-2 w-full flex items-center justify-center gap-1.5 text-[10px] h-7"
-                        >
-                          <Download className="h-3 w-3" />
-                          Progress Report Card (PTM PDF)
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <Button
+                      onClick={() => void downloadAdmitCardPdf(student)}
+                      size="sm"
+                      variant="ghost"
+                      className="gap-1.5 text-meta"
+                    >
+                      <FileCheck className="h-3.5 w-3.5" />
+                      Admit Card
+                    </Button>
+                    <Button
+                      onClick={() => void handleDownloadStudentReportCard(student)}
+                      size="sm"
+                      variant="ghost"
+                      className="gap-1.5 text-meta"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Report Card
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
 
             {/* Pagination */}
             {totalPages > 1 && (
@@ -1078,7 +953,7 @@ const StudentsSection = () => {
                           variant={currentPage === pageNum ? "default" : "outline"}
                           size="sm"
                           onClick={() => handlePageChange(pageNum)}
-                          className={`w-8 h-8 p-0 text-xs ${currentPage === pageNum ? 'bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-700' : ''}`}
+                          className="w-8 h-8 p-0 text-xs"
                         >
                           {pageNum}
                         </Button>
@@ -1115,6 +990,51 @@ const StudentsSection = () => {
         />
       )}
 
+      <Dialog open={!!previewStudent} onOpenChange={(open) => { if (!open) setPreviewStudent(null); }}>
+        <DialogContent className="max-w-md p-0 overflow-hidden">
+          <div className="p-5 pb-0">
+            <DialogHeader>
+              <DialogTitle className="font-headline text-lg">Student ID Card</DialogTitle>
+              <DialogDescription>Preview at printable size. Download for the A6 PDF.</DialogDescription>
+            </DialogHeader>
+          </div>
+          {previewStudent && (
+            <div className="px-5 py-4">
+              <StudentIdCard student={previewStudent} variant="full" />
+            </div>
+          )}
+          <div className="px-5 pb-2">
+            <Select
+              value={previewStudent?.residency_type || 'non_residential'}
+              onValueChange={(value) => previewStudent && handleResidencyChange(previewStudent.id, value as 'residential' | 'non_residential')}
+              disabled={!previewStudent || residencyUpdatingId === previewStudent.id}
+            >
+              <SelectTrigger className="h-10 text-meta">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="residential">{RESIDENCY_LABELS.residential}</SelectItem>
+                <SelectItem value="non_residential">{RESIDENCY_LABELS.non_residential}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 px-5 pb-5">
+            <Button className="flex-1 gap-1.5" onClick={() => previewStudent && void downloadStudentIdCardPdf(previewStudent)}>
+              <IdCard className="h-4 w-4" />
+              Download PDF
+            </Button>
+            <Button variant="outline" className="flex-1 gap-1.5" onClick={() => previewStudent && openPhonePicker(previewStudent, 'whatsapp')}>
+              <MessageCircle className="h-4 w-4" />
+              WhatsApp
+            </Button>
+            <Button variant="outline" className="flex-1 gap-1.5" onClick={() => previewStudent && openPhonePicker(previewStudent, 'call')}>
+              <Phone className="h-4 w-4" />
+              Call
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <Dialog
         open={!!phonePickerStudent}
         onOpenChange={(open) => {
@@ -1139,7 +1059,7 @@ const StudentsSection = () => {
                   key={phone}
                   type="button"
                   onClick={() => handlePhoneChoice(phone)}
-                  className={`w-full justify-between ${phonePickerAction === 'whatsapp' ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : ''}`}
+                  className={`w-full justify-between ${phonePickerAction === 'whatsapp' ? 'bg-success text-success-foreground hover:bg-success/90' : ''}`}
                 >
                   <span>{phone}</span>
                   <span>{phonePickerAction === 'whatsapp' ? 'WhatsApp' : 'Call'}</span>

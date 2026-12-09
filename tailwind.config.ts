@@ -24,10 +24,18 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ["'Noto Sans'", "'PT Sans'", "'Noto Sans Kannada'", "sans-serif"],
-        display: ["'Noto Sans'", "'Crimson Pro'", "'Noto Sans Kannada'", "serif"],
-        serif: ["'Noto Sans'", "'Crimson Pro'", "'Noto Sans Kannada'", "serif"],
-        mono: ["'Noto Sans'", "'Spline Sans Mono'", "monospace"],
+        // DESIGN.md §3: PT Sans body, Crimson Pro display, Spline Sans Mono metrics.
+        // Kannada falls back to Noto Sans Kannada only for glyphs the Latin faces lack.
+        sans: ["'PT Sans'", "'Noto Sans Kannada'", "sans-serif"],
+        display: ["'Crimson Pro'", "'Noto Sans Kannada'", "serif"],
+        serif: ["'Crimson Pro'", "'Noto Sans Kannada'", "serif"],
+        mono: ["'Spline Sans Mono'", "'Noto Sans Kannada'", "monospace"],
+      },
+      // Named micro-type for badges, uppercase labels and meta rows, replacing
+      // ad-hoc text-[10px] / text-[11px] (DESIGN.md §3).
+      fontSize: {
+        label: ["10px", { lineHeight: "1.2", letterSpacing: "0.04em" }],
+        meta: ["11px", { lineHeight: "1.35" }],
       },
       colors: {
         border: "var(--outline-variant)",

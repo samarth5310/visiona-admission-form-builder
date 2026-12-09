@@ -186,7 +186,7 @@ Contact: ${ACADEMY_CONFIG.phonesDisplay}`;
                     size="sm"
                     disabled={!hasPhone}
                     onClick={() => handleSendReminder(student)}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 shrink-0"
+                    className="bg-success text-success-foreground hover:bg-success/90 gap-1.5 shrink-0"
                   >
                     {hasPhone ? <Send className="h-3.5 w-3.5" /> : <MessageCircle className="h-3.5 w-3.5" />}
                     {hasPhone ? (isSent ? 'Send Again' : 'Remind on WhatsApp') : 'No Phone'}

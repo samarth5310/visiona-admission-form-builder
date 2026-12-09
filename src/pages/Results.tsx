@@ -197,7 +197,7 @@ const Results = () => {
             </span>
           </div>
 
-          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3 md:gap-4">
+          <div className="grid grid-cols-2 min-[420px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3 md:gap-4">
             {archiveImages.map((imageUrl, index) => (
               <button
                 type="button"
@@ -223,7 +223,7 @@ const Results = () => {
       </section>
 
       <Dialog open={!!lightboxItem} onOpenChange={(open) => !open && setLightboxItem(null)}>
-        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-xl rounded-[16px] p-4 sm:p-6">
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-xl max-h-[88svh] overflow-y-auto rounded-[16px] p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle>{lightboxItem?.title}</DialogTitle>
             {lightboxItem?.subtitle && (

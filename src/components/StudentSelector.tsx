@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Search, MessageCircle } from 'lucide-react';
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
 
 interface Student {
   id: string;
@@ -107,12 +108,12 @@ const StudentSelector = ({ isOpen, onClose, onSelectStudent }: StudentSelectorPr
     }).format(amount);
   };
 
-  const getStatusColor = (status: string) => {
+  const getStatusTone = (status: string): StatusTone => {
     switch (status) {
-      case 'paid': return 'text-emerald-700 dark:text-emerald-400';
-      case 'partial': return 'text-amber-700 dark:text-amber-400';
-      case 'pending': return 'text-red-700 dark:text-red-400';
-      default: return 'text-on-surface-variant';
+      case 'paid': return 'success';
+      case 'partial': return 'warning';
+      case 'pending': return 'error';
+      default: return 'neutral';
     }
   };
 
@@ -176,9 +177,7 @@ const StudentSelector = ({ isOpen, onClose, onSelectStudent }: StudentSelectorPr
                       <p className="text-sm text-on-surface-variant font-numeric">Phone: {student.contact_number || 'Not provided'}</p>
                     </div>
                     <div className="text-right shrink-0">
-                      <p className={`text-sm font-semibold ${getStatusColor(student.payment_status)}`}>
-                        {student.payment_status.replace('_', ' ').toUpperCase()}
-                      </p>
+                      <StatusBadge status={student.payment_status} tone={getStatusTone(student.payment_status)} className="mb-1" />
                       <p className="text-xs text-on-surface-variant font-numeric">
                         Pending: {formatCurrency(student.pending_amount)}
                       </p>

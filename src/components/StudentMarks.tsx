@@ -118,7 +118,7 @@ const StudentMarks = () => {
     const current = (currentMark.marks_obtained / currentMark.total_marks) * 100;
     const previous = (prevMark.marks_obtained / prevMark.total_marks) * 100;
 
-    if (current > previous) return <TrendingUp className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />;
+    if (current > previous) return <TrendingUp className="h-4 w-4 text-success" />;
     if (current < previous) return <TrendingDown className="h-4 w-4 text-destructive" />;
     return <Minus className="h-4 w-4 text-on-surface-variant" />;
   };
@@ -218,19 +218,19 @@ const StudentMarks = () => {
       {marks.length > 0 && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <Card className="p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">Tests Taken</p>
+            <p className="text-meta font-bold uppercase tracking-wider text-on-surface-variant">Tests Taken</p>
             <p className="font-numeric text-2xl font-bold text-on-surface mt-1">{marks.length}</p>
           </Card>
           <Card className="p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">Overall Average</p>
+            <p className="text-meta font-bold uppercase tracking-wider text-on-surface-variant">Overall Average</p>
             <p className="font-numeric text-2xl font-bold text-primary mt-1">{overallPct}%</p>
           </Card>
           <Card className="p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">Best Score</p>
-            <p className="font-numeric text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{bestPct}%</p>
+            <p className="text-meta font-bold uppercase tracking-wider text-on-surface-variant">Best Score</p>
+            <p className="font-numeric text-2xl font-bold text-success mt-1">{bestPct}%</p>
           </Card>
           <Card className="p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">Top Subject</p>
+            <p className="text-meta font-bold uppercase tracking-wider text-on-surface-variant">Top Subject</p>
             <p className="text-xl font-bold text-on-surface truncate mt-1">{topSubject}</p>
           </Card>
         </div>

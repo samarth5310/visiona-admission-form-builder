@@ -144,12 +144,12 @@ const AdminInquiriesPanel = () => {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
                   <Button
                     size="sm"
                     disabled={processingId === inq.id}
                     onClick={() => void handleApproveAndAdmit(inq)}
-                    className="h-8 text-xs gap-1.5"
+                    className="h-10 text-xs gap-1.5"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Approve & Admit
@@ -160,7 +160,7 @@ const AdminInquiriesPanel = () => {
                     disabled={processingId === inq.id}
                     onClick={() => void handleDismiss(inq.id)}
                     aria-label="Dismiss inquiry"
-                    className="h-8 w-8 text-destructive"
+                    className="h-10 w-10 text-destructive"
                   >
                     <X className="h-4 w-4" />
                   </Button>

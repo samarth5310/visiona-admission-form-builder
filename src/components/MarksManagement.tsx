@@ -523,10 +523,10 @@ const MarksManagement = () => {
                       </TableCell>
                       <TableCell className="text-xs sm:text-sm">
                         <Badge
-                          className={`text-xs font-numeric ${parseFloat(percentage) >= 80 ? 'bg-emerald-600' :
-                            parseFloat(percentage) >= 60 ? 'bg-primary' :
-                              parseFloat(percentage) >= 40 ? 'bg-amber-600' : 'bg-destructive'
-                            } text-white`}
+                          className={`text-xs font-numeric ${parseFloat(percentage) >= 80 ? 'bg-success text-success-foreground' :
+                            parseFloat(percentage) >= 60 ? 'bg-primary text-primary-foreground' :
+                              parseFloat(percentage) >= 40 ? 'bg-warning text-warning-foreground' : 'bg-destructive text-destructive-foreground'
+                            }`}
                         >
                           {percentage}%
                         </Badge>

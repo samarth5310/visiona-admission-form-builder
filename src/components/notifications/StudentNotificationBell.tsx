@@ -37,7 +37,7 @@ export function StudentNotificationBell() {
                 <div className="flex items-center justify-between p-4 border-b">
                     <h4 className="font-semibold">Notifications</h4>
                     {filteredNotifications.length > 0 && (
-                        <Button variant="ghost" size="sm" onClick={clearNotifications} className="text-xs text-red-500 h-auto p-1">
+                        <Button variant="ghost" size="sm" onClick={clearNotifications} className="text-xs text-destructive h-auto p-1">
                             Clear All
                         </Button>
                     )}

@@ -89,100 +89,120 @@ export async function downloadStudentIdCardPdf(student: PrintableStudentCardInfo
   });
 
   // Outer card background & botanical border
-  doc.setFillColor(255, 255, 255);
+  doc.setFillColor(236, 253, 246);
   doc.rect(0, 0, 105, 68, 'F');
+  doc.setFillColor(255, 255, 255);
+  doc.roundedRect(2, 2, 101, 64, 2, 2, 'F');
   doc.setDrawColor(0, 92, 85);
-  doc.setLineWidth(0.7);
-  doc.rect(2, 2, 101, 64);
+  doc.setLineWidth(0.5);
+  doc.roundedRect(2, 2, 101, 64, 2, 2);
 
   // Header band
   doc.setFillColor(0, 92, 85);
-  doc.rect(2, 2, 101, 14, 'F');
+  doc.rect(2, 2, 101, 13, 'F');
 
   if (logoDataUrl) {
-    doc.addImage(logoDataUrl, 'PNG', 4.5, 3.5, 11, 11);
+    doc.addImage(logoDataUrl, 'PNG', 4.5, 3.6, 9.5, 9.5);
   }
 
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  doc.text(ACADEMY_CONFIG.name.toUpperCase(), 18, 8);
+  doc.setFontSize(8);
+  doc.text('VISIONA · STUDENT ID', 16, 7.6);
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.2);
-  doc.text(`${ACADEMY_CONFIG.addressShort} | ${ACADEMY_CONFIG.primaryPhone}`, 18, 12.2);
+  doc.setFontSize(5.8);
+  doc.text(`${ACADEMY_CONFIG.addressShort} | ${ACADEMY_CONFIG.primaryPhone}`, 16, 11.4);
 
-  // Academic Year badge
-  doc.setFillColor(220, 252, 231);
-  doc.roundedRect(82, 4.5, 18.5, 5.5, 1, 1, 'F');
+  // Admission number chip on the right of the band
+  doc.setFillColor(255, 255, 255);
+  doc.roundedRect(79, 4.4, 21.5, 5.6, 1.4, 1.4, 'F');
   doc.setTextColor(0, 92, 85);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(6.5);
-  doc.text(getAcademicYear(true), 91.25, 8.2, { align: 'center' });
+  doc.setFontSize(6.6);
+  doc.text(`ADM ${student.admission_number || '—'}`, 89.75, 8.2, { align: 'center' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(5.4);
+  doc.setTextColor(255, 255, 255);
+  doc.text(getAcademicYear(true), 89.75, 12.4, { align: 'center' });
 
-  // Student Photo box
-  doc.setDrawColor(203, 213, 225);
-  doc.setLineWidth(0.4);
-  doc.rect(5, 19, 21, 26);
+  // Student photo, framed to match the on-screen card
+  doc.setFillColor(230, 248, 240);
+  doc.roundedRect(5, 18.5, 21, 27, 1.5, 1.5, 'F');
   if (photoDataUrl) {
     const imgFormat = photoDataUrl.includes('image/png') ? 'PNG' : 'JPEG';
-    doc.addImage(photoDataUrl, imgFormat, 5.4, 19.4, 20.2, 25.2);
+    doc.addImage(photoDataUrl, imgFormat, 5.6, 19.1, 19.8, 25.8);
   } else {
-    doc.setFontSize(6);
-    doc.setTextColor(148, 163, 184);
+    doc.setFontSize(5.6);
+    doc.setTextColor(62, 73, 71);
     doc.text('PHOTO', 15.5, 32.5, { align: 'center' });
   }
 
-  // Details block
-  doc.setTextColor(15, 23, 42);
+  // Name and status line
+  doc.setTextColor(16, 30, 26);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.text(student.full_name.slice(0, 28), 29, 23);
+  doc.setFontSize(10.5);
+  doc.text(student.full_name.slice(0, 26), 29.5, 23.5);
 
-  doc.setFontSize(7.2);
-  doc.setTextColor(0, 92, 85);
-  doc.text(
-    `IDENTITY CARD  •  ${student.residency_type === 'residential' ? 'RESIDENTIAL' : 'DAY SCHOLAR'}`,
-    29,
-    27.2
-  );
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(6.8);
+  doc.setTextColor(62, 73, 71);
+  doc.text(`Standard ${student.class || '—'}  ·  ${student.gender || '—'}`, 29.5, 27.4);
 
+  const isResidential = student.residency_type === 'residential';
+  const chipLabel = isResidential ? 'HOSTELLER' : 'DAY SCHOLAR';
+  const chipWidth = doc.getTextWidth(chipLabel) + 5;
+  doc.setFillColor(isResidential ? 225 : 225, isResidential ? 233 : 242, isResidential ? 255 : 234);
+  doc.roundedRect(29.5, 29.4, chipWidth, 4.4, 1.1, 1.1, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(5.6);
+  doc.setTextColor(isResidential ? 1 : 62, isResidential ? 66 : 73, isResidential ? 205 : 71);
+  doc.text(chipLabel, 29.5 + chipWidth / 2, 32.4, { align: 'center' });
+
+  // Fact rows with a label column
   const infoRows: Array<[string, string]> = [
-    ['Adm No:', student.admission_number || 'N/A'],
-    ['Class:', `Standard ${student.class || '—'}`],
-    ['Father:', student.father_name || '—'],
-    ['DOB:', student.date_of_birth ? new Date(student.date_of_birth).toLocaleDateString('en-IN') : '—'],
-    ['Mobile:', student.contact_number || '—'],
+    ['DOB', student.date_of_birth ? new Date(student.date_of_birth).toLocaleDateString('en-IN') : '—'],
+    ['MOBILE', student.contact_number || '—'],
+    ['FATHER', student.father_name || '—'],
   ];
 
-  let y = 32;
+  let y = 38.5;
   infoRows.forEach(([label, val]) => {
     doc.setFont('helvetica', 'bold');
-    doc.setTextColor(100, 116, 139);
-    doc.setFontSize(7);
-    doc.text(label, 29, y);
+    doc.setTextColor(62, 73, 71);
+    doc.setFontSize(5.8);
+    doc.text(label, 29.5, y);
     doc.setFont('helvetica', 'normal');
-    doc.setTextColor(15, 23, 42);
-    doc.text(String(val).slice(0, 26), 43, y);
-    y += 4.5;
+    doc.setTextColor(16, 30, 26);
+    doc.setFontSize(7);
+    doc.text(String(val).slice(0, 30), 42, y);
+    y += 4.6;
   });
 
-  // Verification QR code on right
+  // Verification QR on the right
   if (qrDataUrl) {
-    doc.addImage(qrDataUrl, 'PNG', 81, 20, 19, 19);
-    doc.setFontSize(5.5);
-    doc.setTextColor(100, 116, 139);
-    doc.text('SCAN TO VERIFY', 90.5, 41, { align: 'center' });
+    doc.setFillColor(255, 255, 255);
+    doc.roundedRect(79.5, 18.5, 20, 23, 1.5, 1.5, 'F');
+    doc.addImage(qrDataUrl, 'PNG', 81.5, 20, 16, 16);
+    doc.setFontSize(5);
+    doc.setTextColor(62, 73, 71);
+    doc.text('SCAN TO VERIFY', 89.5, 39.6, { align: 'center' });
   }
 
-  // Footer strip
-  doc.setDrawColor(226, 232, 240);
-  doc.line(5, 56.5, 100, 56.5);
-  doc.setFontSize(6);
-  doc.setTextColor(100, 116, 139);
-  doc.text('Carry this card inside the Academy campus & test halls.', 5, 61.5);
+  // Perforated footer strip
+  doc.setDrawColor(189, 201, 198);
+  doc.setLineWidth(0.3);
+  doc.setLineDashPattern([1, 1], 0);
+  doc.line(2, 54.5, 103, 54.5);
+  doc.setLineDashPattern([], 0);
+  doc.setFillColor(230, 248, 240);
+  doc.rect(2, 54.5, 101, 11.5, 'F');
+  doc.setFontSize(5.6);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(62, 73, 71);
+  doc.text('Carry this card inside the Academy campus & test halls.', 5, 60.5);
   doc.setFont('helvetica', 'bold');
-  doc.setTextColor(15, 23, 42);
-  doc.text('Principal / Authorised Sign', 99, 61.5, { align: 'right' });
+  doc.setTextColor(16, 30, 26);
+  doc.text('Principal / Authorised Sign', 100, 60.5, { align: 'right' });
 
   const safeName = student.full_name.replace(/[^a-zA-Z0-9]/g, '_');
   await saveBlobFile(doc.output('blob'), `${safeName}_ID_Card.pdf`);

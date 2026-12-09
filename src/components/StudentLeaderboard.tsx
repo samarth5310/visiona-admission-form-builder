@@ -114,11 +114,11 @@ const StudentLeaderboard = () => {
   const getRankIcon = (rank: number) => {
     switch (rank) {
       case 1:
-        return <Crown className="h-5 w-5 text-amber-500" />;
+        return <Crown className="h-5 w-5 text-warning" />;
       case 2:
         return <Medal className="h-5 w-5 text-on-surface-variant" />;
       case 3:
-        return <Award className="h-5 w-5 text-amber-600" />;
+        return <Award className="h-5 w-5 text-warning/80" />;
       default:
         return <Star className="h-5 w-5 text-primary" />;
     }

@@ -333,7 +333,7 @@ const StudentQuiz = ({ studentData }: StudentQuizProps) => {
                         {q.question}
                       </p>
                       {isCorrect ? (
-                        <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+                        <CheckCircle2 className="h-5 w-5 text-success shrink-0" />
                       ) : (
                         <XCircle className="h-5 w-5 text-destructive shrink-0" />
                       )}
@@ -345,7 +345,7 @@ const StudentQuiz = ({ studentData }: StudentQuizProps) => {
                         const isPicked = optIdx === picked;
                         let cls = 'border-outline-variant bg-surface-container-low text-on-surface-variant';
                         if (isRightOpt) {
-                          cls = 'border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold';
+                          cls = 'border-success bg-success-container/40 text-success-on-container font-semibold';
                         } else if (isPicked && !isRightOpt) {
                           cls = 'border-destructive bg-destructive-container text-destructive-on-container';
                         }
@@ -468,7 +468,7 @@ const StudentQuiz = ({ studentData }: StudentQuizProps) => {
                         isCurrent
                           ? 'border-primary bg-primary text-primary-foreground'
                           : isAnswered
-                          ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          ? 'border-success/40 bg-success/15 text-success-on-container'
                           : 'border-outline-variant bg-surface-container-low text-on-surface-variant'
                       }`}
                     >

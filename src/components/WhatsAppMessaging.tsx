@@ -152,7 +152,7 @@ const WhatsAppMessaging = ({
             </Button>
             <Button
               onClick={handleSendWhatsApp}
-              className="w-full sm:flex-1 bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-2 text-sm"
+              className="w-full sm:flex-1 bg-success text-success-foreground hover:bg-success/90 flex items-center justify-center gap-2 text-sm"
             >
               <Send className="h-4 w-4" />
               Send WhatsApp

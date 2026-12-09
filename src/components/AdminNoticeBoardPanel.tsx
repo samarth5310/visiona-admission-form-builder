@@ -326,7 +326,7 @@ const AdminNoticeBoardPanel = () => {
                     disabled={busyId === notice.id}
                     onClick={() => handleTogglePin(notice.id, notice.is_pinned)}
                     title={notice.is_pinned ? 'Unpin notice' : 'Pin notice'}
-                    className="h-8 w-8"
+                    className="h-10 w-10"
                   >
                     {notice.is_pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
                   </Button>
@@ -337,7 +337,7 @@ const AdminNoticeBoardPanel = () => {
                     disabled={busyId === notice.id}
                     onClick={() => handleDelete(notice.id)}
                     title="Delete notice"
-                    className="h-8 w-8 text-destructive hover:text-destructive"
+                    className="h-10 w-10 text-destructive hover:text-destructive"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>

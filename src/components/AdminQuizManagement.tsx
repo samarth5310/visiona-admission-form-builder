@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -30,7 +31,6 @@ import {
   Users,
   Search,
   Clock,
-  CheckCircle2,
   Download,
   Upload,
   FileJson,
@@ -548,7 +548,7 @@ const AdminQuizManagement = () => {
                   />
                 </div>
               ) : (
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   <div className="space-y-1.5">
                     <label className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
                       Exam Track
@@ -763,84 +763,91 @@ const AdminQuizManagement = () => {
                 </p>
               </Card>
             ) : (
-              <div className="grid gap-3">
+              <div className="grid gap-3 xl:grid-cols-2">
                 {quizzes.map((quiz) => {
                   const isNativeTest = quiz.content_type === 'mock_test';
                   const qCount = Array.isArray(quiz.data?.questions) ? quiz.data.questions.length : 0;
                   const mins = quiz.data?.durationMinutes || 15;
                   const allowedAttempts = quiz.data?.maxAttempts ?? 1;
                   const attemptCount = attempts.filter((a) => a.content_id === quiz.id).length;
+                  const targetLabel = quiz.target_class
+                    ? `Standard ${quiz.target_class}`
+                    : quiz.target_student_id
+                      ? 'Targeted student'
+                      : 'All students';
 
                   return (
-                    <Card
+                    <div
                       key={quiz.id}
-                      className="p-4 sm:p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
+                      className="flex flex-col gap-2.5 rounded-[20px] border border-outline-variant/70 bg-surface-container-low/60 p-2.5"
                     >
-                      <div className="flex items-center gap-4 min-w-0">
-                        <div className="p-3 rounded-[10px] bg-primary-container/15 text-primary shrink-0">
-                          {isNativeTest ? <Clock className="h-5 w-5" /> : <LinkIcon className="h-5 w-5" />}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="font-bold text-base text-on-surface truncate">
-                              {quiz.data?.title}
+                      <div className="flex flex-1 flex-col gap-3 rounded-[16px] border border-outline-variant bg-surface-container-lowest p-4 shadow-tactile">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <h3 className="font-headline text-base font-bold leading-tight text-on-surface truncate" title={quiz.data?.title}>
+                              {quiz.data?.title || 'Untitled quiz'}
                             </h3>
-                            <Badge variant="success" className="text-[10px] uppercase">
-                              {quiz.subject}
-                            </Badge>
-                            {isNativeTest ? (
-                              <>
-                                <Badge variant="outline" className="text-[10px] font-numeric gap-1">
-                                  <CheckCircle2 className="h-3 w-3 text-primary" />
-                                  {mins}m · {qCount} Qs · {allowedAttempts === 0 ? '∞' : `${allowedAttempts} attempt`}
-                                </Badge>
-                                <Badge variant="secondary" className="text-[10px] font-numeric">
-                                  {attemptCount} submitted
-                                </Badge>
-                              </>
-                            ) : (
-                              <Badge variant="outline" className="text-[10px]">
-                                Google Form
-                              </Badge>
-                            )}
+                            <p className="mt-0.5 text-meta text-on-surface-variant">Subject: {quiz.subject}</p>
                           </div>
-                          <div className="flex flex-wrap items-center gap-3 mt-1 text-xs font-bold text-on-surface-variant">
-                            {quiz.target_class && (
-                              <span className="flex items-center gap-1">
-                                <GraduationCap className="h-3.5 w-3.5" /> Class {quiz.target_class}
-                              </span>
-                            )}
-                            {quiz.target_student_id && (
-                              <span className="flex items-center gap-1 text-tertiary">
-                                <Users className="h-3.5 w-3.5" /> Targeted student
-                              </span>
-                            )}
-                            {!quiz.target_class && !quiz.target_student_id && (
-                              <span>All students</span>
-                            )}
-                          </div>
+                          <StatusBadge
+                            status={isNativeTest ? 'active' : 'individual'}
+                            tone={isNativeTest ? 'success' : 'info'}
+                            label={isNativeTest ? 'In-app test' : 'Google Form'}
+                            className="shrink-0"
+                          />
                         </div>
+
+                        <dl className="grid grid-cols-3 gap-x-3 gap-y-1.5 border-t border-dashed border-outline-variant pt-2.5 text-meta">
+                          <div className="min-w-0">
+                            <dt className="text-label uppercase tracking-wider text-on-surface-variant">
+                              {isNativeTest ? 'Format' : 'Source'}
+                            </dt>
+                            <dd className="flex items-center gap-1 truncate text-on-surface">
+                              {isNativeTest ? <Clock className="h-3 w-3 shrink-0" /> : <LinkIcon className="h-3 w-3 shrink-0" />}
+                              <span className="truncate">
+                                {isNativeTest ? `${mins}m · ${qCount} Qs · ${allowedAttempts === 0 ? '∞' : allowedAttempts} try` : 'Google Form'}
+                              </span>
+                            </dd>
+                          </div>
+                          <div className="min-w-0">
+                            <dt className="text-label uppercase tracking-wider text-on-surface-variant">Target</dt>
+                            <dd className="flex items-center gap-1 truncate text-on-surface">
+                              {quiz.target_student_id && !quiz.target_class
+                                ? <Users className="h-3 w-3 shrink-0" />
+                                : <GraduationCap className="h-3 w-3 shrink-0" />}
+                              <span className="truncate">{targetLabel}</span>
+                            </dd>
+                          </div>
+                          <div className="min-w-0">
+                            <dt className="text-label uppercase tracking-wider text-on-surface-variant">Submitted</dt>
+                            <dd className="font-numeric truncate text-on-surface">
+                              {isNativeTest ? `${attemptCount}${qCount > 0 ? ` · ${Math.round((attemptCount / Math.max(qCount, 1)) * 100)}%` : ''}` : '—'}
+                            </dd>
+                          </div>
+                        </dl>
                       </div>
 
-                      <div className="flex items-center gap-2 self-end sm:self-auto">
+                      <div className="flex items-center gap-1.5">
                         {!isNativeTest && quiz.data?.url && (
-                          <a href={quiz.data.url} target="_blank" rel="noreferrer">
-                            <Button variant="outline" size="icon" aria-label="Open Google Form">
-                              <ExternalLink className="h-4 w-4" />
+                          <a href={quiz.data.url} target="_blank" rel="noreferrer" className="flex-1">
+                            <Button variant="outline" size="sm" className="w-full gap-1.5 text-meta">
+                              <ExternalLink className="h-3.5 w-3.5" />
+                              Open form
                             </Button>
                           </a>
                         )}
                         <Button
-                          variant="outline"
-                          size="icon"
+                          variant="ghost"
+                          size="sm"
                           onClick={() => handleDelete(quiz.id)}
-                          aria-label="Delete quiz"
-                          className="text-destructive hover:bg-destructive-container hover:text-destructive-on-container"
+                          aria-label={`Delete ${quiz.data?.title || 'quiz'}`}
+                          className="gap-1.5 text-meta text-destructive hover:bg-destructive-container/40"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Delete
                         </Button>
                       </div>
-                    </Card>
+                    </div>
                   );
                 })}
               </div>
@@ -959,12 +966,12 @@ const AdminQuizManagement = () => {
                           </TableCell>
                           <TableCell>
                             <Badge
-                              className={`font-numeric text-white ${
+                              className={`font-numeric text-success-foreground ${
                                 pct >= 80
-                                  ? 'bg-emerald-600'
+                                  ? 'bg-success'
                                   : pct >= 50
                                   ? 'bg-primary'
-                                  : 'bg-destructive'
+                                  : 'bg-destructive text-destructive-foreground'
                               }`}
                             >
                               {a.score}/{a.total_questions} ({pct}%)

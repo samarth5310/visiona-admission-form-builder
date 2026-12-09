@@ -64,7 +64,7 @@ const App: React.FC = () => {
           <Toaster />
           <AuthProvider>
             <NotificationProvider>
-              <BrowserRouter>
+              <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
                 <Suspense fallback={<RouteFallback />}>
                   <Routes>
                     <Route path="/" element={isNative ? <MobileRoleSelection /> : <Landing />} />
