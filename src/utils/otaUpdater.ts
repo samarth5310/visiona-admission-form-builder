@@ -2,10 +2,18 @@ import { Capacitor } from '@capacitor/core';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
 
 // Keep in sync with ota/latest.json when releasing new OTA bundles
-export const BUILTIN_BUNDLE_VERSION = '1.0.6';
+export const BUILTIN_BUNDLE_VERSION = '1.0.7';
 
-const DEFAULT_OTA_MANIFEST_URL =
-  'https://raw.githubusercontent.com/samarth5310/visiona-admission-form-builder/main/ota/latest.json';
+const MANIFEST_URLS = [
+  import.meta.env.VITE_OTA_MANIFEST_URL,
+  'https://cdn.jsdelivr.net/gh/samarth5310/visiona-admission-form-builder@main/ota/latest.json',
+  'https://raw.githubusercontent.com/samarth5310/visiona-admission-form-builder/main/ota/latest.json',
+].filter(Boolean) as string[];
+
+const FALLBACK_ZIP_URLS = [
+  'https://cdn.jsdelivr.net/gh/samarth5310/visiona-admission-form-builder@main/ota/dist.zip',
+  'https://raw.githubusercontent.com/samarth5310/visiona-admission-form-builder/main/ota/dist.zip',
+];
 
 interface OtaManifest {
   version: string;
@@ -49,9 +57,11 @@ export async function getActiveOtaVersion(): Promise<string> {
   }
   try {
     const currentInfo = await CapacitorUpdater.current();
-    return !currentInfo.bundle?.version || currentInfo.bundle.version === 'builtin'
-      ? BUILTIN_BUNDLE_VERSION
-      : currentInfo.bundle.version;
+    // When running the built-in APK bundle, bundle.id is 'builtin'
+    if (!currentInfo.bundle?.id || currentInfo.bundle.id === 'builtin') {
+      return BUILTIN_BUNDLE_VERSION;
+    }
+    return currentInfo.bundle.version || BUILTIN_BUNDLE_VERSION;
   } catch {
     return BUILTIN_BUNDLE_VERSION;
   }
@@ -63,6 +73,23 @@ export async function applyPendingOtaUpdate(bundleId: string): Promise<void> {
   await CapacitorUpdater.reload();
 }
 
+async function fetchManifest(): Promise<OtaManifest | null> {
+  for (const baseUrl of MANIFEST_URLS) {
+    try {
+      const res = await fetch(`${baseUrl}?t=${Date.now()}`, { cache: 'no-store' });
+      if (res.ok) {
+        const data = (await res.json()) as OtaManifest;
+        if (data?.version && data?.url) {
+          return data;
+        }
+      }
+    } catch {
+      // Try next mirror
+    }
+  }
+  return null;
+}
+
 export async function checkForOtaUpdate(): Promise<OtaCheckResult> {
   if (!Capacitor.isNativePlatform()) {
     return { status: 'web', activeVersion: BUILTIN_BUNDLE_VERSION };
@@ -70,21 +97,13 @@ export async function checkForOtaUpdate(): Promise<OtaCheckResult> {
 
   const activeVersion = await getActiveOtaVersion();
   try {
-    const manifestUrl =
-      import.meta.env.VITE_OTA_MANIFEST_URL || DEFAULT_OTA_MANIFEST_URL;
-
-    const res = await fetch(`${manifestUrl}?t=${Date.now()}`, { cache: 'no-store' });
-    if (!res.ok) {
+    const manifest = await fetchManifest();
+    if (!manifest) {
       return {
         status: 'error',
         activeVersion,
-        error: `Manifest HTTP ${res.status}`,
+        error: 'Could not reach update server.',
       };
-    }
-
-    const manifest = (await res.json()) as OtaManifest;
-    if (!manifest?.version || !manifest?.url) {
-      return { status: 'up-to-date', activeVersion };
     }
 
     if (compareSemver(manifest.version, activeVersion) <= 0) {
@@ -95,12 +114,30 @@ export async function checkForOtaUpdate(): Promise<OtaCheckResult> {
       };
     }
 
-    const bundle = await CapacitorUpdater.download({
-      url: manifest.url,
-      version: manifest.version,
-    });
+    const candidateUrls = Array.from(new Set([manifest.url, ...FALLBACK_ZIP_URLS]));
+    let bundle = null;
+    let lastError = 'Download failed';
 
-    // Queue for next restart AND allow caller to prompt user for immediate reload
+    for (const url of candidateUrls) {
+      try {
+        bundle = await CapacitorUpdater.download({
+          url,
+          version: manifest.version,
+        });
+        if (bundle?.id) break;
+      } catch (err) {
+        lastError = err instanceof Error ? err.message : String(err);
+      }
+    }
+
+    if (!bundle?.id) {
+      return {
+        status: 'error',
+        activeVersion,
+        error: lastError,
+      };
+    }
+
     await CapacitorUpdater.next({ id: bundle.id });
 
     return {
