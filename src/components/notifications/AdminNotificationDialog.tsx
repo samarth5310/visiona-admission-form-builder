@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -11,10 +11,16 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatDistanceToNow } from 'date-fns';
 
 export function AdminNotificationDialog() {
-    const { sendNotification, notifications, deleteNotification } = useNotifications();
+    const { sendNotification, notifications, deleteNotification, refreshNotifications } = useNotifications();
     const [open, setOpen] = useState(false);
     const [message, setMessage] = useState('');
     const [loading, setLoading] = useState(false);
+
+    useEffect(() => {
+        if (open) {
+            void refreshNotifications();
+        }
+    }, [open]);
 
     const handleSend = async () => {
         if (!message) return;

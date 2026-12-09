@@ -1,6 +1,6 @@
 {
-  "version": "1.0.7",
+  "version": "1.0.8",
   "url": "https://raw.githubusercontent.com/samarth5310/visiona-admission-form-builder/main/ota/dist.zip",
-  "notes": "Fix native versionName and add jsDelivr CDN fallback",
-  "publishedAt": "2026-12-09T08:49:05.280Z"
+  "notes": "Fix notification Sent History sync and clean ID card footer",
+  "publishedAt": "2026-12-09T09:01:37.448Z"
 }

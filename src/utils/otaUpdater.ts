@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
 
 // Keep in sync with ota/latest.json when releasing new OTA bundles
-export const BUILTIN_BUNDLE_VERSION = '1.0.7';
+export const BUILTIN_BUNDLE_VERSION = '1.0.8';
 
 const MANIFEST_URLS = [
   import.meta.env.VITE_OTA_MANIFEST_URL,

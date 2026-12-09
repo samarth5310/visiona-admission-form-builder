@@ -143,13 +143,6 @@ export function StudentIdCard({
           </>
         )}
       </dl>
-
-      {/* Perforated footer strip, like a real punched card */}
-      <div className="border-t border-dashed border-outline-variant bg-surface-container-low px-4 py-1.5">
-        <p className="text-label uppercase tracking-[0.14em] text-on-surface-variant">
-          Carry to campus &amp; test halls
-        </p>
-      </div>
     </div>
   );
 }

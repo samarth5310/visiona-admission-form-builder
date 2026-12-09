@@ -197,9 +197,6 @@ export async function downloadStudentIdCardPdf(student: PrintableStudentCardInfo
   doc.setFillColor(230, 248, 240);
   doc.rect(2, 54.5, 101, 11.5, 'F');
   doc.setFontSize(5.6);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(62, 73, 71);
-  doc.text('Carry this card inside the Academy campus & test halls.', 5, 60.5);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(16, 30, 26);
   doc.text('Principal / Authorised Sign', 100, 60.5, { align: 'right' });

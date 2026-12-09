@@ -18,6 +18,7 @@ type NotificationContextType = {
     unreadCount: number;
     sendNotification: (message: string, filterType: 'all' | 'class' | 'student', filterValue?: string) => Promise<void>;
     deleteNotification: (id: string) => Promise<void>;
+    refreshNotifications: () => Promise<void>;
     markAsRead: (id: string) => void;
     clearNotifications: () => void;
     loading: boolean;
@@ -38,53 +39,49 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     const [loading, setLoading] = useState(true);
     const { toast } = useToast();
 
+    const refreshNotifications = async () => {
+        try {
+            const stored = safeStorage.getItem('visiona_notifications');
+            let localNotifications: Notification[] = [];
+            if (stored) {
+                const parsed: Notification[] = JSON.parse(stored);
+                const sevenDaysAgo = new Date();
+                sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+                localNotifications = parsed.filter(n => new Date(n.created_at) > sevenDaysAgo);
+                setNotifications(localNotifications);
+            }
+
+            const sevenDaysAgoISO = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+            const { data: dbNotifications, error } = await supabase
+                .from('notifications')
+                .select('*')
+                .gt('created_at', sevenDaysAgoISO)
+                .order('created_at', { ascending: false });
+
+            if (error) throw error;
+
+            if (dbNotifications) {
+                const mergedNotifications: Notification[] = dbNotifications.map((dbNotif) => {
+                    const localMatch = localNotifications.find(ln => ln.id === dbNotif.id);
+                    return {
+                        ...dbNotif,
+                        read: localMatch ? localMatch.read : false,
+                    } as Notification;
+                });
+
+                setNotifications(mergedNotifications);
+                safeStorage.setItem('visiona_notifications', JSON.stringify(mergedNotifications));
+            }
+        } catch (e) {
+            console.error("Failed to load notifications", e);
+        } finally {
+            setLoading(false);
+        }
+    };
+
     // Load notifications from local storage AND fetch from DB on mount
     useEffect(() => {
-        const loadNotifications = async () => {
-            try {
-                // 1. Load from local storage first for immediate display
-                const stored = safeStorage.getItem('visiona_notifications');
-                let localNotifications: Notification[] = [];
-                if (stored) {
-                    const parsed: Notification[] = JSON.parse(stored);
-                    const sevenDaysAgo = new Date();
-                    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-                    localNotifications = parsed.filter(n => new Date(n.created_at) > sevenDaysAgo);
-                    setNotifications(localNotifications);
-                }
-
-                // 2. Fetch latest from DB (last 7 days)
-                const sevenDaysAgoISO = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-                const { data: dbNotifications, error } = await supabase
-                    .from('notifications')
-                    .select('*')
-                    .gt('created_at', sevenDaysAgoISO)
-                    .order('created_at', { ascending: false });
-
-                if (error) throw error;
-
-                if (dbNotifications) {
-                    // Merge DB notifications with local state (preserving 'read' status)
-                    const mergedNotifications: Notification[] = dbNotifications.map((dbNotif) => {
-                        const localMatch = localNotifications.find(ln => ln.id === dbNotif.id);
-                        return {
-                            ...dbNotif,
-                            read: localMatch ? localMatch.read : false // Default to unread if new
-                        } as Notification;
-                    });
-
-                    setNotifications(mergedNotifications);
-                    safeStorage.setItem('visiona_notifications', JSON.stringify(mergedNotifications));
-                }
-
-            } catch (e) {
-                console.error("Failed to load notifications", e);
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        loadNotifications();
+        void refreshNotifications();
     }, []);
 
     // Subscribe to real-time changes
@@ -147,15 +144,28 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
     const sendNotification = async (message: string, filterType: 'all' | 'class' | 'student', filterValue?: string) => {
         try {
-            const { error } = await supabase
+            const { data: inserted, error } = await supabase
                 .from('notifications')
                 .insert({
                     message,
                     filter_type: filterType,
                     filter_value: filterValue,
-                });
+                })
+                .select()
+                .single();
 
             if (error) throw error;
+
+            if (inserted) {
+                setNotifications(prev => {
+                    if (prev.some(n => n.id === inserted.id)) return prev;
+                    const updated = [{ ...inserted, read: true } as Notification, ...prev];
+                    safeStorage.setItem('visiona_notifications', JSON.stringify(updated));
+                    return updated;
+                });
+            } else {
+                await refreshNotifications();
+            }
 
             toast({
                 title: "Success",
@@ -223,6 +233,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
             unreadCount,
             sendNotification,
             deleteNotification,
+            refreshNotifications,
             markAsRead,
             clearNotifications,
             loading
