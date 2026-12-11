@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/status-badge';
@@ -419,6 +419,73 @@ const AdminQuizManagement = () => {
   const filteredAttempts = attempts.filter(
     (a) => reportFilterTest === 'all' || a.content_id === reportFilterTest
   );
+  const [sortMissedFirst, setSortMissedFirst] = useState(true);
+
+  const reportSummary = useMemo(() => {
+    if (filteredAttempts.length === 0) {
+      return { avgPct: 0, bestPct: 0 };
+    }
+    const pcts = filteredAttempts.map((a) =>
+      a.total_questions > 0 ? Math.round((a.score / a.total_questions) * 100) : 0
+    );
+    const avgPct = Math.round(pcts.reduce((sum, p) => sum + p, 0) / pcts.length);
+    const bestPct = Math.max(...pcts);
+    return { avgPct, bestPct };
+  }, [filteredAttempts]);
+
+  const questionAnalytics = useMemo(() => {
+    if (reportFilterTest === 'all') return [];
+    const targetQuiz = mockTestsOnly.find((q) => q.id === reportFilterTest);
+    const quizQuestions: MockQuestion[] = Array.isArray(targetQuiz?.data?.questions)
+      ? targetQuiz.data.questions
+      : [];
+    if (quizQuestions.length === 0 || filteredAttempts.length === 0) return [];
+
+    const stats = quizQuestions.map((q, qIdx) => {
+      let attempted = 0;
+      let correct = 0;
+      const wrongCounts: Record<number, number> = {};
+
+      for (const att of filteredAttempts) {
+        const answersMap = att.quiz_data?.answers;
+        if (!answersMap || typeof answersMap !== 'object') continue;
+        const chosen = (answersMap as Record<string, number>)[String(qIdx)] ?? (answersMap as Record<number, number>)[qIdx];
+        if (typeof chosen !== 'number') continue;
+
+        attempted += 1;
+        if (chosen === q.correctAnswer) {
+          correct += 1;
+        } else {
+          wrongCounts[chosen] = (wrongCounts[chosen] || 0) + 1;
+        }
+      }
+
+      let topWrongIdx: number | null = null;
+      let topWrongCount = 0;
+      for (const [optIdxStr, count] of Object.entries(wrongCounts)) {
+        if (count > topWrongCount) {
+          topWrongCount = count;
+          topWrongIdx = Number(optIdxStr);
+        }
+      }
+
+      const accuracyPct = attempted > 0 ? Math.round((correct / attempted) * 100) : 0;
+      return {
+        qNumber: qIdx + 1,
+        question: q.question,
+        correctText: q.options?.[q.correctAnswer] ?? '',
+        attempted,
+        correct,
+        accuracyPct,
+        topWrongText: topWrongIdx !== null ? q.options?.[topWrongIdx] ?? '' : '',
+        topWrongCount,
+      };
+    });
+
+    return sortMissedFirst
+      ? [...stats].sort((a, b) => a.accuracyPct - b.accuracyPct || a.qNumber - b.qNumber)
+      : stats;
+  }, [reportFilterTest, mockTestsOnly, filteredAttempts, sortMissedFirst]);
 
   return (
     <Tabs defaultValue="manage" className="space-y-5">
@@ -918,7 +985,104 @@ const AdminQuizManagement = () => {
               </div>
             </div>
           </CardHeader>
-          <CardContent className="p-0 sm:p-6">
+          <CardContent className="p-0 sm:p-6 space-y-6">
+            {filteredAttempts.length > 0 && (
+              <div className="grid grid-cols-3 gap-3 px-4 pt-4 sm:px-0 sm:pt-0">
+                <div className="p-3 rounded-[10px] border border-outline-variant bg-surface-container-low">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">Attempts</p>
+                  <p className="font-numeric text-xl font-bold text-on-surface mt-0.5">{filteredAttempts.length}</p>
+                </div>
+                <div className="p-3 rounded-[10px] border border-outline-variant bg-surface-container-low">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">Class Avg</p>
+                  <p className="font-numeric text-xl font-bold text-primary mt-0.5">{reportSummary.avgPct}%</p>
+                </div>
+                <div className="p-3 rounded-[10px] border border-outline-variant bg-surface-container-low">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">Top Score</p>
+                  <p className="font-numeric text-xl font-bold text-success mt-0.5">{reportSummary.bestPct}%</p>
+                </div>
+              </div>
+            )}
+
+            {reportFilterTest === 'all' && filteredAttempts.length > 0 && (
+              <p className="text-xs text-on-surface-variant px-4 sm:px-0">
+                Tip: Select a specific Mock Test above to view <strong>Question-Wise Accuracy</strong> and most missed questions.
+              </p>
+            )}
+
+            {questionAnalytics.length > 0 && (
+              <div className="mx-4 sm:mx-0 p-4 rounded-[12px] border border-outline-variant bg-surface-container-low space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-on-surface">
+                      Question-Wise Analytics
+                    </h3>
+                    <p className="text-xs text-on-surface-variant">
+                      Spot which questions need class revision based on student answers
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setSortMissedFirst((prev) => !prev)}
+                    className="h-8 text-xs w-fit"
+                  >
+                    {sortMissedFirst ? 'Sorted: Most Missed First' : 'Sorted: Question Order'}
+                  </Button>
+                </div>
+
+                <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+                  {questionAnalytics.map((item) => (
+                    <div
+                      key={item.qNumber}
+                      className="p-3 rounded-[10px] border border-outline-variant bg-surface-container-lowest space-y-1.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-xs font-bold text-on-surface">
+                          <span className="font-numeric text-primary mr-1.5">Q{item.qNumber}.</span>
+                          {item.question}
+                        </p>
+                        <Badge
+                          variant={
+                            item.accuracyPct >= 75
+                              ? 'success'
+                              : item.accuracyPct >= 40
+                                ? 'warning'
+                                : 'destructive'
+                          }
+                          className="font-numeric text-[11px] shrink-0"
+                        >
+                          {item.correct}/{item.attempted} ({item.accuracyPct}%)
+                        </Badge>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-surface-container-high overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${
+                            item.accuracyPct >= 75
+                              ? 'bg-success'
+                              : item.accuracyPct >= 40
+                                ? 'bg-warning'
+                                : 'bg-destructive'
+                          }`}
+                          style={{ width: `${item.accuracyPct}%` }}
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-on-surface-variant">
+                        <span>
+                          Correct: <strong className="text-on-surface">{item.correctText}</strong>
+                        </span>
+                        {item.topWrongText && (
+                          <span className="text-destructive">
+                            Common mistake: {item.topWrongText} ({item.topWrongCount}×)
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {filteredAttempts.length === 0 ? (
               <div className="text-center py-12 text-sm text-on-surface-variant">
                 No mock test attempts recorded yet.
