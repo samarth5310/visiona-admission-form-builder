@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { Settings as SettingsIcon, Save, Building2, Smartphone, Calendar, Cloud, Shield } from 'lucide-react';
+import { Settings as SettingsIcon, Save, Building2, Smartphone, Calendar, Cloud, Shield, Plus, Trash2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { ACADEMY_CONFIG, getAcademicYear } from '@/config/academy';
@@ -21,6 +21,11 @@ const Settings = () => {
   const [phone, setPhone] = useState<string>(ACADEMY_CONFIG.primaryPhone);
   const [address, setAddress] = useState<string>(ACADEMY_CONFIG.addressFull);
   const [saving, setSaving] = useState(false);
+  const [r2Bucket, setR2Bucket] = useState('');
+  const [savingStorage, setSavingStorage] = useState(false);
+  const [staffEmail, setStaffEmail] = useState('');
+  const [staffName, setStaffName] = useState('');
+  const [savingStaff, setSavingStaff] = useState(false);
 
   const { data: settingsRow, isLoading } = useQuery({
     queryKey: ['institution-settings'],
@@ -41,6 +46,7 @@ const Settings = () => {
       setUpiId(settingsRow.upi_id || '');
       setPhone(settingsRow.phone || ACADEMY_CONFIG.primaryPhone);
       setAddress(settingsRow.address || ACADEMY_CONFIG.addressFull);
+      setR2Bucket(((settingsRow as Record<string, unknown>).r2_bucket as string) || '');
     }
   }, [settingsRow]);
 
@@ -62,6 +68,7 @@ const Settings = () => {
         upi_id: upiId.trim(),
         phone: phone.trim() || null,
         address: address.trim() || null,
+        r2_bucket: r2Bucket.trim() || null,
         updated_at: new Date().toISOString(),
       };
 
@@ -123,6 +130,75 @@ const Settings = () => {
       description: `Changed staff access to ${nextRole === 'admin' ? 'Super Admin' : 'Teacher'}.`,
     });
     await refetchStaff();
+  };
+
+  const handleSaveStorage = async () => {
+    if (!settingsRow?.id) {
+      toast({
+        title: 'Save the profile first',
+        description: 'Storage settings need an existing institution record.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    setSavingStorage(true);
+    try {
+      const { error } = await supabase
+        .from('institution_settings')
+        .update({ r2_bucket: r2Bucket.trim() || null, updated_at: new Date().toISOString() })
+        .eq('id', settingsRow.id);
+      if (error) throw error;
+      await queryClient.invalidateQueries({ queryKey: ['institution-settings'] });
+      toast({ title: 'Storage Saved', description: 'Document storage bucket updated.' });
+    } catch (error) {
+      toast({
+        title: 'Failed to Save Storage',
+        description: error instanceof Error ? error.message : 'Please check permissions and try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setSavingStorage(false);
+    }
+  };
+
+  const handleAddStaff = async () => {
+    const email = staffEmail.trim().toLowerCase();
+    if (!email) {
+      toast({ title: 'Email required', description: 'Enter the staff email address.', variant: 'destructive' });
+      return;
+    }
+    setSavingStaff(true);
+    try {
+      const { error } = await supabase.from('authorized_users').insert([{
+        email,
+        name: staffName.trim() || email,
+        role: 'teacher',
+        is_active: true,
+      }]);
+      if (error) throw error;
+      setStaffEmail('');
+      setStaffName('');
+      await refetchStaff();
+      toast({ title: 'Staff Added', description: `${email} can now sign in as a Teacher.` });
+    } catch (error) {
+      toast({
+        title: 'Failed to Add Staff',
+        description: error instanceof Error ? error.message : 'Please check permissions and try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setSavingStaff(false);
+    }
+  };
+
+  const handleRemoveStaff = async (staffId: string, email: string) => {
+    const { error } = await supabase.from('authorized_users').delete().eq('id', staffId);
+    if (error) {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+      return;
+    }
+    await refetchStaff();
+    toast({ title: 'Staff Removed', description: `${email} can no longer sign in.` });
   };
 
   if (isLoading) {
@@ -245,11 +321,31 @@ const Settings = () => {
             </div>
             <div className="flex items-center gap-2 mb-1">
               <p className="font-bold text-base text-on-surface">Cloudflare R2</p>
-              <Badge variant="success" className="text-[10px]">Active</Badge>
+              <Badge variant={r2Bucket.trim() ? 'success' : 'outline'} className="text-[10px]">
+                {r2Bucket.trim() ? 'Configured' : 'Not set'}
+              </Badge>
             </div>
-            <p className="font-numeric text-xs text-on-surface-variant">
-              Bucket: visiona-documents
-            </p>
+            <div className="space-y-1.5">
+              <Label htmlFor="r2Bucket">Bucket name</Label>
+              <Input
+                id="r2Bucket"
+                value={r2Bucket}
+                onChange={(e) => setR2Bucket(e.target.value)}
+                placeholder="visiona-documents"
+                className="font-numeric"
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void handleSaveStorage()}
+                disabled={savingStorage}
+                className="w-full h-9 gap-2"
+              >
+                <Save className="h-3.5 w-3.5" />
+                {savingStorage ? 'Saving…' : 'Save storage'}
+              </Button>
+            </div>
           </Card>
 
           <Card className="p-5 space-y-3">
@@ -258,6 +354,33 @@ const Settings = () => {
                 Staff Roles
               </span>
               <Shield className="h-4 w-4 text-tertiary" />
+            </div>
+            <div className="space-y-2 rounded-lg border border-dashed border-outline-variant p-2.5">
+              <div className="grid grid-cols-1 gap-2">
+                <Input
+                  value={staffName}
+                  onChange={(e) => setStaffName(e.target.value)}
+                  placeholder="Staff name (optional)"
+                  className="h-9 text-xs"
+                />
+                <Input
+                  type="email"
+                  value={staffEmail}
+                  onChange={(e) => setStaffEmail(e.target.value)}
+                  placeholder="staff@example.com"
+                  className="h-9 text-xs"
+                />
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => void handleAddStaff()}
+                disabled={savingStaff}
+                className="w-full h-9 gap-2"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {savingStaff ? 'Adding…' : 'Add staff account'}
+              </Button>
             </div>
             {staffUsers.length === 0 ? (
               <p className="text-xs text-on-surface-variant">
@@ -286,6 +409,16 @@ const Settings = () => {
                       className="h-7 px-2.5 text-[11px] shrink-0"
                     >
                       {staff.role === 'admin' ? 'Super Admin' : 'Teacher'}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`Remove ${staff.email}`}
+                      onClick={() => void handleRemoveStaff(staff.id, staff.email)}
+                      className="h-7 w-7 p-0 shrink-0 text-destructive"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   </div>
                 ))}

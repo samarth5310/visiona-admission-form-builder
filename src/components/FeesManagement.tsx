@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -32,9 +32,9 @@ interface StudentWithFees {
   fee_breakdown?: any;
 }
 
+const EMPTY_STUDENTS: StudentWithFees[] = [];
+
 const FeesManagement = () => {
-  const [students, setStudents] = useState<StudentWithFees[]>([]);
-  const [filteredStudents, setFilteredStudents] = useState<StudentWithFees[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedStudent, setSelectedStudent] = useState<StudentWithFees | null>(null);
@@ -47,7 +47,7 @@ const FeesManagement = () => {
   const ITEMS_PER_PAGE = 6;
 
   const {
-    data: fetchedStudents = [],
+    data: fetchedStudents,
     isLoading: loading,
     refetch: refetchFeesStudents,
   } = useQuery({
@@ -111,9 +111,7 @@ const FeesManagement = () => {
     },
   });
 
-  useEffect(() => {
-    setStudents(fetchedStudents);
-  }, [fetchedStudents]);
+  const students = fetchedStudents ?? EMPTY_STUDENTS;
 
   const fetchStudents = async () => {
     try {
@@ -129,7 +127,7 @@ const FeesManagement = () => {
     }
   };
 
-  useEffect(() => {
+  const filteredStudents = useMemo(() => {
     let filtered = students.filter(student =>
       student.full_name.toLowerCase().includes(searchTerm.toLowerCase())
     );
@@ -138,9 +136,12 @@ const FeesManagement = () => {
       filtered = filtered.filter(student => student.payment_status === statusFilter);
     }
 
-    setFilteredStudents(filtered);
-    setCurrentPage(1);
+    return filtered;
   }, [searchTerm, statusFilter, students]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, statusFilter]);
 
   const pageCount = Math.ceil(filteredStudents.length / ITEMS_PER_PAGE);
   const paginatedStudents = filteredStudents.slice(

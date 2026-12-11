@@ -821,7 +821,7 @@ const AdminQuizManagement = () => {
                           <div className="min-w-0">
                             <dt className="text-label uppercase tracking-wider text-on-surface-variant">Submitted</dt>
                             <dd className="font-numeric truncate text-on-surface">
-                              {isNativeTest ? `${attemptCount}${qCount > 0 ? ` · ${Math.round((attemptCount / Math.max(qCount, 1)) * 100)}%` : ''}` : '—'}
+                              {isNativeTest ? `${attemptCount} ${attemptCount === 1 ? 'attempt' : 'attempts'}` : '—'}
                             </dd>
                           </div>
                         </dl>

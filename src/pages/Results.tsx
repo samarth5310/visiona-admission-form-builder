@@ -25,7 +25,7 @@ const Results = () => {
     queryFn: fetchPublicAchievers,
   });
 
-  const imageModules = import.meta.glob('/src/assets/results-nav/*.{png,jpg,jpeg,PNG,JPG,JPEG}', {
+  const imageModules = import.meta.glob('../assets/results-nav/*.{png,jpg,jpeg,PNG,JPG,JPEG}', {
     eager: true,
     import: 'default',
   }) as Record<string, string>;

@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { BellRing, Calendar, CheckCircle2, Plus, Send, Trash2 } from 'lucide-react';
+import { Calendar, CheckCircle2, Plus, Send, Trash2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { triggerPushNotification } from '@/utils/pushNotifications';
@@ -51,7 +51,6 @@ const InstallmentPlansModal = ({ students, isOpen, onClose }: InstallmentPlansMo
 
   const [activeTab, setActiveTab] = useState<'tracker' | 'create'>('tracker');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'overdue' | 'paid'>('all');
-  const [runningAuto, setRunningAuto] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   // Create Plan Form State
@@ -251,41 +250,16 @@ const InstallmentPlansModal = ({ students, isOpen, onClose }: InstallmentPlansMo
     }
   };
 
-  const handleRunAutoReminders = async () => {
-    setRunningAuto(true);
-    try {
-      const { data, error } = await supabase.functions.invoke('send-push', {
-        body: { action: 'process_due_installments' },
-      });
-      if (error) throw error;
-      toast({
-        title: 'Auto-Reminders Processed',
-        description: `Overdue updated: ${data?.updatedOverdue ?? 0} • Students reminded: ${
-          data?.remindedCount ?? 0
-        } • Push sent: ${data?.pushSent ?? 0}`,
-      });
-      invalidateInstallments();
-    } catch (err) {
-      toast({
-        title: 'Auto-reminder failed',
-        description: err instanceof Error ? err.message : 'Deploy send-push Edge Function first.',
-        variant: 'destructive',
-      });
-    } finally {
-      setRunningAuto(false);
-    }
-  };
-
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] sm:max-w-3xl max-h-[88svh] overflow-hidden rounded-[16px] p-4 sm:p-6 flex flex-col">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-on-surface">
             <Calendar className="h-5 w-5 text-primary" />
-            Installment Plans & Auto-Reminders
+            Installment Plans & Due Dates
           </DialogTitle>
           <DialogDescription>
-            Schedule student fee due dates and send automated Firebase push + in-app reminders.
+            Schedule student fee due dates and send manual reminders when needed.
           </DialogDescription>
         </DialogHeader>
 
@@ -300,32 +274,19 @@ const InstallmentPlansModal = ({ students, isOpen, onClose }: InstallmentPlansMo
           </TabsList>
 
           <TabsContent value="tracker" className="flex-1 flex flex-col overflow-hidden space-y-3 mt-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex flex-wrap gap-1.5">
-                {(['all', 'overdue', 'pending', 'paid'] as const).map((st) => (
-                  <Button
-                    key={st}
-                    type="button"
-                    size="sm"
-                    variant={statusFilter === st ? 'default' : 'outline'}
-                    onClick={() => setStatusFilter(st)}
-                    className="h-8 text-xs capitalize"
-                  >
-                    {st}
-                  </Button>
-                ))}
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={runningAuto}
-                onClick={() => void handleRunAutoReminders()}
-                className="h-8 text-xs gap-1.5"
-              >
-                <BellRing className="h-3.5 w-3.5 text-primary" />
-                {runningAuto ? 'Processing…' : 'Run Due Auto-Reminders'}
-              </Button>
+            <div className="flex flex-wrap gap-1.5">
+              {(['all', 'overdue', 'pending', 'paid'] as const).map((st) => (
+                <Button
+                  key={st}
+                  type="button"
+                  size="sm"
+                  variant={statusFilter === st ? 'default' : 'outline'}
+                  onClick={() => setStatusFilter(st)}
+                  className="h-8 text-xs capitalize"
+                >
+                  {st}
+                </Button>
+              ))}
             </div>
 
             <div className="flex-1 overflow-y-auto space-y-2 pr-1">

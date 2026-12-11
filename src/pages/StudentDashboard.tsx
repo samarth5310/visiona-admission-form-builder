@@ -3,13 +3,14 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { BookOpen, CreditCard, GraduationCap, Home, DollarSign, BellRing, CheckCircle2, FolderOpen, LogOut, Pin } from 'lucide-react';
+import { BookOpen, CreditCard, GraduationCap, Home, DollarSign, BellRing, CheckCircle2, FolderOpen, LogOut, Pin, UserCircle } from 'lucide-react';
 import StudentHomework from '@/components/StudentHomework';
 import StudentMarks from '@/components/StudentMarks';
 import StudentFeeDetails from '@/components/StudentFeeDetails';
 import StudentQuiz from '@/components/StudentQuiz';
 import StudentLeaderboard from '@/components/StudentLeaderboard';
 import StudentDocuments from '@/components/StudentDocuments';
+import StudentProfile from '@/components/StudentProfile';
 import PortalShell from '@/components/PortalShell';
 import { StudentNotificationBell } from '@/components/notifications/StudentNotificationBell';
 import { useNotifications } from '@/contexts/NotificationContext';
@@ -156,8 +157,15 @@ const StudentDashboard = () => {
             {/* Profile Details & Daily Notice Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <Card className="lg:col-span-2">
-                <CardHeader>
+                <CardHeader className="flex flex-row items-center justify-between gap-2">
                   <CardTitle>Student Profile</CardTitle>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('details')}
+                    className="text-xs font-bold text-primary hover:underline shrink-0"
+                  >
+                    View full profile
+                  </button>
                 </CardHeader>
                 <CardContent>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -279,6 +287,8 @@ const StudentDashboard = () => {
         return <StudentFeeDetails />;
       case 'documents':
         return <StudentDocuments studentData={studentData} />;
+      case 'details':
+        return <StudentProfile studentData={studentData} />;
       default:
         return null;
     }
@@ -291,6 +301,7 @@ const StudentDashboard = () => {
     { id: 'homework', label: 'Homework', icon: BookOpen },
     { id: 'marks', label: 'Results', icon: GraduationCap },
     { id: 'documents', label: 'Vault', icon: FolderOpen },
+    { id: 'details', label: 'My Profile', icon: UserCircle },
     { id: 'logout', label: 'Logout', icon: LogOut },
   ];
 
